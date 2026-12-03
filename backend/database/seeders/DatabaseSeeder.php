@@ -2,24 +2,25 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        if (DB::table('games')->exists()) {
+            $this->command?->warn('There is already data, so nothing was added.');
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+            return;
+        }
+
+        // All or nothing, so a failed run never leaves half a store.
+        DB::transaction(function (): void {
+            $this->call([CatalogueSeeder::class, OfferSeeder::class, HomeSeeder::class]);
+        });
+
+        // Fresh statistics. Without them Postgres can choose a slow way until it collects its own.
+        DB::statement('ANALYZE');
     }
 }

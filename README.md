@@ -1,9 +1,9 @@
 # Ameba
 
 A study project: the buyer side of a digital game key marketplace in Eneba's style.
-Not affiliated with Eneba. No real payments. The full plan and decisions are in [PLAN.md](PLAN.md).
+Not affiliated with Eneba. No real payments. The plan is in [PLAN.md](PLAN.md), the reasons in [docs/decisions.md](docs/decisions.md), the tables in [docs/database.md](docs/database.md).
 
-**Status:** boilerplate. No store features yet.
+**Status:** database and seed data. No store pages yet.
 
 ## Parts
 
@@ -25,7 +25,15 @@ npm ci --prefix frontend
 npm run dev --prefix frontend
 ```
 
-Open http://localhost:5173. The first start also installs PHP packages, creates `backend/.env` and runs migrations.
+Open http://localhost:5173. The first start also installs PHP packages, creates `backend/.env` with its secrets and runs migrations.
+
+Fill the store (80 games, 300 products, 1,200 offers, 10,000 fake keys):
+
+```
+docker compose exec api php artisan db:seed
+```
+
+Start over with an empty and refilled database: `docker compose exec api php artisan migrate:fresh --seed`
 Postgres is on port 5434 (database, user and password: `ameba`, local only).
 
 ## Check it
@@ -55,4 +63,4 @@ Not deployed yet. Set these in the hosting dashboards, never in the repository.
 |---|---|
 | Vercel | Root folder `frontend`, `ORIGIN_SECRET` |
 | `frontend/vercel.json` | Replace `REPLACE-WITH-RENDER-ADDRESS` |
-| Render | `APP_KEY`, `APP_URL`, `DB_URL` (pooled), `DB_DIRECT_URL` (direct), `SANCTUM_STATEFUL_DOMAINS` (Vercel address without `https://`), `ORIGIN_SECRET` (same as Vercel) |
+| Render | `APP_KEY`, `APP_URL`, `DB_URL` (pooled), `DB_DIRECT_URL` (direct), `SANCTUM_STATEFUL_DOMAINS` (Vercel address without `https://`), `ORIGIN_SECRET` (same as Vercel), `GAME_KEY_SECRET` (`base64:` and 32 random bytes; losing it makes all keys unreadable) |

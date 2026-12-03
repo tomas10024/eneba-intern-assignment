@@ -1,0 +1,140 @@
+<?php
+
+namespace Tests\Feature\Database;
+
+use App\Keys\KeyVault;
+use App\Search\TextNormalizer;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class SeedTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_the_store_is_filled_as_decided(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertCounts();
+        $this->assertFiltersHaveResults();
+        $this->assertAwkwardCasesExist();
+        $this->assertRegions();
+        $this->assertKeysAreEncryptedAndFake();
+        $this->assertSearchTextIsReady();
+
+        // A second run must not add anything.
+        $this->seed(DatabaseSeeder::class);
+        $this->assertCounts();
+    }
+
+    public function test_every_run_gives_the_same_store(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $first = $this->fingerprint();
+
+        DB::statement('TRUNCATE games, regions, countries, platforms, editions, genres, sellers, home_blocks, banners RESTART IDENTITY CASCADE');
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame($first, $this->fingerprint());
+    }
+
+    private function assertCounts(): void
+    {
+        $tables = ['games', 'products', 'sellers', 'offers', 'game_keys', 'home_blocks', 'banners'];
+
+        $this->assertSame([80, 300, 25, 1200, 10000, 6, 4], array_map(fn ($table) => DB::table($table)->count(), $tables));
+    }
+
+    private function assertFiltersHaveResults(): void
+    {
+        foreach (['platforms' => 'platform_id', 'regions' => 'region_id', 'editions' => 'edition_id'] as $table => $column) {
+            $unused = DB::table($table)->whereNotIn('id', DB::table('products')->select($column))->pluck('name')->all();
+            $this->assertSame([], $unused, "Unused {$table}");
+        }
+
+        $this->assertSame([], DB::table('genres')->whereNotIn('id', DB::table('game_genre')->select('genre_id'))->pluck('name')->all());
+        $this->assertSame(['dlc', 'game', 'gift_card'], DB::table('games')->distinct()->orderBy('type')->pluck('type')->all());
+
+        // Banners open a filtered store page, so the filter must exist.
+        foreach (DB::table('banners')->pluck('link_url') as $link) {
+            parse_str((string) parse_url($link, PHP_URL_QUERY), $query);
+            $this->assertTrue(DB::table('genres')->where('slug', $query['genre'])->exists(), $link);
+        }
+    }
+
+    private function assertAwkwardCasesExist(): void
+    {
+        $keys = DB::table('offers')->leftJoin('game_keys', 'game_keys.offer_id', 'offers.id')
+            ->groupBy('offers.id')->selectRaw('count(game_keys.id) AS amount')->pluck('amount');
+
+        $this->assertGreaterThan(50, $keys->filter(fn (int $amount) => $amount === 0)->count(), 'Sold out offers');
+        $this->assertGreaterThan(50, $keys->filter(fn (int $amount) => $amount === 1)->count(), 'Offers with one key');
+        $this->assertSame(2, DB::table('products')->where('is_active', false)->count());
+        $this->assertSame(15, DB::table('offers')->where('is_active', false)->count());
+        $this->assertTrue(DB::table('offers')->join('sellers', 'sellers.id', 'offers.seller_id')->where('sellers.is_active', false)->exists());
+
+        $withKeys = DB::table('offers')->join('game_keys', 'game_keys.offer_id', 'offers.id')->select('product_id');
+        $this->assertGreaterThanOrEqual(8, DB::table('products')->whereNotIn('id', $withKeys)->count(), 'Sold out products');
+    }
+
+    private function assertRegions(): void
+    {
+        $countries = fn (string $region) => DB::table('country_region')->join('regions', 'regions.id', 'region_id')
+            ->where('slug', $region)->pluck('country_code');
+
+        $this->assertSame(DB::table('countries')->count(), $countries('global')->count());
+        $this->assertContains('LT', $countries('europe'));
+        $this->assertNotContains('LT', $countries('turkey'));
+
+        $usable = DB::table('products')
+            ->whereIn('region_id', DB::table('country_region')->where('country_code', 'LT')->select('region_id'))->count();
+
+        $this->assertGreaterThan(150, $usable);
+        $this->assertLessThan(270, $usable);
+    }
+
+    private function assertKeysAreEncryptedAndFake(): void
+    {
+        $vault = $this->app->make(KeyVault::class);
+        $key = DB::table('game_keys')->first();
+        $code = $vault->decrypt($key->encrypted_code);
+
+        $this->assertMatchesRegularExpression('/^FAKE(-[0-9A-F]{4}){4}$/', $code);
+        $this->assertSame($key->code_hash, $vault->hash($code));
+        $this->assertSame(0, DB::table('game_keys')->where('encrypted_code', 'like', 'FAKE%')->count());
+        $this->assertSame(['available'], DB::table('game_keys')->distinct()->pluck('status')->all());
+    }
+
+    private function assertSearchTextIsReady(): void
+    {
+        $normalizer = new TextNormalizer;
+
+        foreach (DB::table('games')->get() as $game) {
+            $this->assertSame($normalizer->normalize($game->title), $game->normalized_title);
+        }
+
+        foreach (DB::table('products')->pluck('search_text') as $text) {
+            $this->assertSame($normalizer->normalize($text), $text);
+        }
+
+        // "GTA V" is stored as "gta 5", and words outside the title are searchable.
+        $this->assertTrue(DB::table('game_aliases')->where('normalized', 'gta 5')->exists());
+        $this->assertTrue(DB::table('products')
+            ->whereRaw("to_tsvector('simple', search_text) @@ plainto_tsquery('simple', ?)", ['elden ring steam fromsoftware'])->exists());
+    }
+
+    private function fingerprint(): string
+    {
+        return md5(json_encode([
+            DB::table('products')->orderBy('slug')->get(['slug', 'sold_count', 'is_active', 'search_text']),
+            DB::table('offers')->join('products', 'products.id', 'product_id')->join('sellers', 'sellers.id', 'seller_id')
+                ->orderBy('products.slug')->orderBy('sellers.slug')
+                ->get([
+                    'products.slug', 'sellers.slug as seller', 'price_cents', 'old_price_cents', 'offers.is_active',
+                    DB::raw('(SELECT count(*) FROM game_keys WHERE offer_id = offers.id) AS keys'),
+                ]),
+        ], JSON_THROW_ON_ERROR));
+    }
+}

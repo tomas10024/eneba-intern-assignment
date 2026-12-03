@@ -119,6 +119,8 @@ Decided on 3 December 2026 after the draft was reviewed and tried on Postgres.
 | 76 | No product description or image addresses for games, products and banners. Games and banners have a cover colour and pattern | Repeated text, and covers are generated (16) | Stored image addresses |
 | 77 | No `discount_percent`, `min_price_cents`, `buyable_offer_count`, `view_count` | Calculated (55) or unused | Stored copies that can be wrong |
 | 78 | No edition slug and order, `order_items.created_at`, `home_blocks.genre_id`, banner start and end, `key_reveals.ip_address` | Nothing uses them, and the last one is personal data | Keeping them |
+| 79 | No "Remember me", so no `remember_token` | Simpler sign in and no long-lived logins to protect. Cost: buyers sign in again after 2 hours without activity | "Remember me" box |
+| 80 | Seed data: about 300 products from about 80 real game titles, about 1,200 offers, 10,000 random keys that are clearly fake | Paging, filters, filter counts, typos and prefixes can be tested properly. Real titles make typo search convincing, and it fills Neon quickly | About 1,000 products with invented titles, about 60 written by hand |
 
 ## Documents
 
@@ -128,9 +130,25 @@ Decided on 3 December 2026 after the draft was reviewed and tried on Postgres.
 | 71 | eneba.com was studied in the browser, plus the owner's screenshots | Closest to the brief | Design from memory |
 | 72 | Every decision and its reason is written in this file | The project must be explained and justified | |
 
+## Made while building
+
+Small choices made by AI during a build step. The project owner can change any of them.
+
+| # | Choice | Why | Instead of |
+|---|---|---|---|
+| B1 | Migrations are plain SQL, the same text as [database.md](database.md) | Most rules are checks and partial indexes that Laravel's builder cannot write, and one text is easier to explain | Laravel's builder with extra SQL |
+| B2 | One `GAME_KEY_SECRET`, from which the encryption and the hash secret are derived | One value to keep safe, separate from `APP_KEY` | Two secrets, or `APP_KEY` |
+| B3 | Text is normalized in PHP, not in Postgres | Titles and typed searches go through exactly the same steps, including Roman numbers | `unaccent` in Postgres |
+| B4 | The store is the same on every seed run, only key texts are truly random and start with `FAKE-` | Tests and search queries are repeatable, and nobody can work out the keys from the public code | All random, or all the same |
+| B5 | Seeding a filled database adds nothing, and a failed run adds nothing | Cannot double or half fill the public store | |
+| B6 | Awkward cases are seeded on purpose: at least 8 sold out products, about 90 sold out offers, 80 offers with one key, hidden products, hidden offers, one closed seller | The store meets them during normal testing | Only perfect data |
+| B7 | No ready-made buyer account | A known password on a public address is a risk, and registering is quick | Demo account |
+| B8 | Popularity is lower in regions outside Europe | Bestsellers should be usable by a Lithuanian buyer | Same everywhere |
+
 ## Not decided yet
 
 | # | Question |
 |---|---|
-| Q1 | Is there a "Remember me" box? If not, `remember_token` goes |
-| Q2 | Without a worker, what sends the webhook after "pay with a delayed webhook"? Decide when building checkout |
+| Q3 | `unaccent` in Postgres is no longer needed because of B3. Remove it or keep it? |
+| Q4 | `platforms.icon_url` is empty. Draw own icons in the frontend and remove the column, or fill it? |
+| Q2 | Without a worker, what sends the webhook after "pay with a delayed webhook"? The owner decided this can wait until checkout |

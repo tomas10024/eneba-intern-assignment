@@ -37,9 +37,9 @@ A working marketplace in Eneba's style. The buying flow is smooth, correct and s
 4. Register, sign in, order history. Checkout and orders only for signed-in users
 
 **Simple or left out**
-1. Sellers and keys come from seed data; no seller dashboard or admin
+1. Sellers and keys come from seed data (about 300 products, 80 game titles, 1,200 offers, 10,000 fake keys); no seller dashboard or admin
 2. No reviews, wishlists or multiple currencies (euro only)
-3. No email, so no password reset or email verification
+3. No email, so no password reset or email verification. No "Remember me"
 4. Recommended is based on recently viewed, with bestsellers as a fallback
 5. No refund button. Refunds happen automatically only when a paid order cannot be fulfilled
 
@@ -248,7 +248,7 @@ refund_pending -> refunded
 
 ## Security
 
-- Keys encrypted with their own secret; duplicates found by a keyed hash
+- Keys encrypted with their own secret (`GAME_KEY_SECRET`); duplicates found by a keyed hash
 - Only the owner can see an order or key; others get "not found"
 - Key responses use `no-store`; keys never reach logs
 - Sanctum cookies: HTTP-only, secure, `SameSite=Lax`
@@ -259,6 +259,8 @@ refund_pending -> refunded
 - The payment page never asks for real card data
 
 ## Tests
+
+Done: one test for every database rule, seed data, key encryption, text normalizing. Still to come:
 
 Real Postgres with separate parallel connections, not SQLite.
 
@@ -276,8 +278,8 @@ Real Postgres with separate parallel connections, not SQLite.
 ## Build order
 
 **Thursday**
-1. Boilerplate, Docker Compose, design values
-2. Database and seed data
+1. Boilerplate, Docker Compose, design values (done)
+2. Database and seed data (done)
 3. Login
 4. Checkout with the simulated provider and parallel tests
 
