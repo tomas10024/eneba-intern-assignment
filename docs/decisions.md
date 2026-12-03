@@ -121,6 +121,31 @@ Decided on 3 December 2026 after the draft was reviewed and tried on Postgres.
 | 78 | No edition slug and order, `order_items.created_at`, `home_blocks.genre_id`, banner start and end, `key_reveals.ip_address` | Nothing uses them, and the last one is personal data | Keeping them |
 | 79 | No "Remember me", so no `remember_token` | Simpler sign in and no long-lived logins to protect. Cost: buyers sign in again after 2 hours without activity | "Remember me" box |
 | 80 | Seed data: about 300 products from about 80 real game titles, about 1,200 offers, 10,000 random keys that are clearly fake | Paging, filters, filter counts, typos and prefixes can be tested properly. Real titles make typo search convincing, and it fills Neon quickly | About 1,000 products with invented titles, about 60 written by hand |
+| 81 | No `unaccent` extension | Accents are removed in PHP (B3), so nothing uses it. One less thing to explain | Normalizing inside Postgres |
+| 82 | No `platforms.icon_url`; the frontend draws own icons by platform | No image files and no logo rights to care about | Filling the column |
+
+## Login
+
+Decided on 3 December 2026. The traps were tried on the real framework first.
+
+| # | Decision | Why | Instead of |
+|---|---|---|---|
+| 83 | Own small controllers for register, sign in and sign out | About three, easy to explain | Laravel Fortify |
+| 84 | Routes are checked with `auth:web`, using Sanctum's cookie and request forgery parts | No token lookup, so an unknown bearer token cannot cause an error. Sign out works behind it | `auth:sanctum` |
+| 85 | Request forgery: accept `Sec-Fetch-Site: same-origin`, otherwise require the token | Laravel 13's default. Browsers set the header themselves, the token covers old browsers | Only token, only origin |
+| 86 | Catalogue and search have no session, personal addresses have one | One first visit with 7 requests made 7 session rows | Session everywhere |
+| 87 | New session ID on sign in and register. Sign out deletes the session and works even if it already ended | An old session ID is useless to someone who knew it | Only removing the user |
+| 88 | Registering signs in at once | There is no email confirmation | Going to sign in |
+| 89 | Email and password only, no name | Matches Eneba and stores less | Name column |
+| 90 | Password: 8 characters to 72 bytes, not the email, not on a small list of common passwords | No outside service. Bcrypt ignores everything after 72 bytes | Online check of leaked passwords, forced symbols |
+| 91 | Password is typed twice when registering | Owner's reason: no email, so there is no way to reset a mistyped password | One field with "Show" |
+| 92 | Bcrypt cost 10 | About 0.5 s on a tenth of a processor. Cost 12 took 1.9 s there | Cost 12, Argon2 |
+| 93 | Registering says "already registered"; sign in always says the same and takes similar time | Clear for buyers. Hiding it needs email confirmation | Unclear message |
+| 94 | The cart stays the same after sign in, is cleared on sign out, and is kept if the session only expires | No merging, safe on shared computers | Never cleared, or a cart per user |
+| 95 | Return address is in `?next=` | Survives reload, passes between sign in and register | Router memory |
+| 96 | One `['user']` cache entry, set from the sign in answer. Personal data under `['me', ...]`, removed when the user changes | The catalogue stays cached and nobody sees another user's data. Clearing everything left old data on an open page | Clear everything, user ID in every key |
+| 97 | `/api/user` returns only the email | The counting ID is not needed and shows how many users exist | ID, name and email |
+| 98 | Limits: sign in 5 failed per minute per email and address, 20 per minute per address, 30 failed per hour per email. Register 10 per hour per address | By email alone a stranger can lock the owner out, by address alone attackers change addresses | One limit |
 
 ## Documents
 
@@ -144,11 +169,17 @@ Small choices made by AI during a build step. The project owner can change any o
 | B6 | Awkward cases are seeded on purpose: at least 8 sold out products, about 90 sold out offers, 80 offers with one key, hidden products, hidden offers, one closed seller | The store meets them during normal testing | Only perfect data |
 | B7 | No ready-made buyer account | A known password on a public address is a risk, and registering is quick | Demo account |
 | B8 | Popularity is lower in regions outside Europe | Bestsellers should be usable by a Lithuanian buyer | Same everywhere |
+| B9 | Sign in attempts are counted before the password is checked, a correct one is taken back | 20 wrong passwords sent at once: 5 were checked, 15 refused. Counting afterwards lets all 20 through | Laravel's own limit on failures |
+| B10 | An IPv6 `/64` counts as one address, and limit keys are hashed | One home has a whole `/64`. Emails are not readable in the cache table | Whole IPv6 address, plain keys |
+| B11 | Personal addresses are in a `visitor` middleware group, and register, sign in and sign out answer 403 without a session | Requests from an unknown origin caused error 500 | `statefulApi()` on every address |
+| B12 | Signing in or out is told to other tabs with BroadcastChannel | A signed-out tab must not keep showing personal data | Only refetching on focus |
+| B13 | An answer to an earlier request is cancelled before sign in and sign out | It carries the old session cookie and would sign the visitor out again | |
+| B14 | `RequireUser` keeps the page when a background refresh fails | A short network problem must not hide the orders page | Error page |
+| B15 | The common password list is a small file in the repository | No outside service, enough with the limits | Full leaked password list |
+| B16 | Sign in pages say "Hello, player!" and "Please do not use a password from another site" | Eneba's layout with own text, and honest about being a study project | Eneba's text |
 
 ## Not decided yet
 
 | # | Question |
 |---|---|
-| Q3 | `unaccent` in Postgres is no longer needed because of B3. Remove it or keep it? |
-| Q4 | `platforms.icon_url` is empty. Draw own icons in the frontend and remove the column, or fill it? |
 | Q2 | Without a worker, what sends the webhook after "pay with a delayed webhook"? The owner decided this can wait until checkout |

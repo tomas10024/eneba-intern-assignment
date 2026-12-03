@@ -34,7 +34,7 @@ test('a guest is sent to sign in and the page is remembered', async () => {
 })
 
 test('a signed-in user can open orders', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ id: 1, name: 'Test', email: 'test@example.com' })))
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ email: 'test@example.com' })))
   open('/orders')
   expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument()
 })

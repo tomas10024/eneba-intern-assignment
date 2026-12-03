@@ -1,14 +1,23 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
+import { withNext } from './nextPath'
 import { useUser } from './useUser'
 
 /** Pages inside this are for signed-in users. Laravel checks every request as well. */
 export function RequireUser() {
-  const { data: user, isPending, isError } = useUser()
-  const { pathname, search } = useLocation()
+  const { data: user, isError, refetch } = useUser()
+  const { pathname, search, hash } = useLocation()
 
-  if (isPending) return <p role="status">Loading…</p>
-  if (isError) return <p role="alert">Could not check your account. Please reload the page.</p>
-  if (!user) return <Navigate replace to={`/login?next=${encodeURIComponent(pathname + search)}`} />
+  // A failed refresh must not throw a known user out of checkout, so the error counts only without data.
+  if (user) return <Outlet />
+  if (user === null) return <Navigate replace to={withNext('/login', pathname + search + hash)} />
+  if (!isError) return <p role="status">Loading…</p>
 
-  return <Outlet />
+  return (
+    <div role="alert">
+      <p>Could not check your account.</p>
+      <button type="button" onClick={() => void refetch()} className="mt-4 bg-action px-5 py-2 text-button font-extrabold text-black">
+        Try again
+      </button>
+    </div>
+  )
 }

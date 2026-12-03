@@ -23,7 +23,7 @@ class RulesTest extends TestCase
 
         // Two sellers offer product 1. Buyer 1 has a pending order for one key of offer 1.
         DB::unprepared(<<<'SQL'
-            INSERT INTO users (id, name, email, password) VALUES (1, 'Buyer', 'buyer@example.com', 'x'), (2, 'Other', 'other@example.com', 'x');
+            INSERT INTO users (id, email, password) VALUES (1, 'buyer@example.com', 'x'), (2, 'other@example.com', 'x');
             INSERT INTO countries VALUES ('LT', 'Lithuania'), ('US', 'United States');
             INSERT INTO regions (id, name, slug) VALUES (1, 'Europe', 'europe');
             INSERT INTO country_region VALUES (1, 'LT');
@@ -126,7 +126,7 @@ class RulesTest extends TestCase
             'paid without a payment' => ["UPDATE orders SET status = 'paid'", 'paid_statuses_have_payment'],
             'pending with a payment' => ["UPDATE orders SET {$paid}", 'unpaid_statuses_have_no_payment'],
             'payment time without an amount' => ["UPDATE orders SET status = 'paid', paid_at = now()", 'paid_together'],
-            'U1 same email in capitals' => ["INSERT INTO users (name, email, password) VALUES ('X', 'BUYER@example.com', 'x')", 'users_email_unique'],
+            'U1 same email in capitals' => ["INSERT INTO users (email, password) VALUES ('BUYER@example.com', 'x')", 'users_email_unique'],
             'U2 second view of a user' => [self::productView('2, NULL'), 'product_views_user_id_product_id_key'],
             'U2 second view of a guest' => [self::productView("NULL, {$a}"), 'product_views_guest_id_product_id_key'],
             'U3 view of nobody' => [self::productView('NULL, NULL'), 'one_visitor'],

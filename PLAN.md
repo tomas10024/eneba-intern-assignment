@@ -240,7 +240,7 @@ refund_pending -> refunded
 | Search | `GET /api/search/suggestions`; full results use `/api/products?q=` |
 | Views | `POST /api/products/{slug}/views` |
 | Cart | `POST /api/cart/validate` |
-| Login | `POST /api/register`, `/api/login`, `/api/logout`, `GET /api/user` |
+| Login | `POST /api/register`, `/api/login`, `/api/logout`, `GET /api/user` (email only) |
 | Orders | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}` |
 | Order actions | `POST /api/orders/{id}/check-payment`, `/cancel`, `/keys/{key}/reveal` |
 | Payment | `POST /api/payments/{provider}/webhook`; `GET /api/simulated-payments/{session}`, `POST /api/simulated-payments/{session}/complete` |
@@ -253,14 +253,20 @@ refund_pending -> refunded
 - Key responses use `no-store`; keys never reach logs
 - Sanctum cookies: HTTP-only, secure, `SameSite=Lax`
 - Vercel adds a secret header to forwarded requests; Laravel trusts visitor addresses only with it. The webhook uses the provider's signature instead
-- Rate limits: login, register, search, checkout, reveal, payment check
-- After sign-in, redirect only to internal pages
+- Every personal address is in the `visitor` group with a session and the request forgery check. Catalogue and search have none
+- The session ID changes on sign in and register. Sign out deletes the session
+- Passwords: bcrypt cost 10, 8 characters to 72 bytes, not the email, not common
+- Sign in gives the same answer and takes similar time for a known and an unknown email
+- Sign in limits: 5 failed per minute per email and address, 20 per minute per address, 30 failed per hour per email. Register: 10 per hour per address. Attempts are counted before the password is checked, so many at once cannot get through
+- Rate limits still to come: search, checkout, reveal, payment check
+- After sign in, redirect only to internal pages
+- Browser data: one `['user']` entry, personal data under `['me', ...]`, removed when the user changes, also in other tabs
 - Named "Ameba" with its own amoeba SVG logo and a "study project, not affiliated with Eneba" note. Eneba's real name and logo are not used
 - The payment page never asks for real card data
 
 ## Tests
 
-Done: one test for every database rule, seed data, key encryption, text normalizing. Still to come:
+Done: one test for every database rule, seed data, key encryption, text normalizing, login (sessions, request forgery, limits, return address, browser cache). Still to come:
 
 Real Postgres with separate parallel connections, not SQLite.
 
@@ -280,7 +286,7 @@ Real Postgres with separate parallel connections, not SQLite.
 **Thursday**
 1. Boilerplate, Docker Compose, design values (done)
 2. Database and seed data (done)
-3. Login
+3. Login (done)
 4. Checkout with the simulated provider and parallel tests
 
 **Friday**

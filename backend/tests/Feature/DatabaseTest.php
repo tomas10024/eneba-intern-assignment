@@ -24,11 +24,6 @@ class DatabaseTest extends TestCase
         $this->assertGreaterThan(0.5, (float) $similarity);
     }
 
-    public function test_accents_can_be_removed(): void
-    {
-        $this->assertSame('Pokemon', DB::scalar("SELECT unaccent('Pokémon')"));
-    }
-
     /** The checkout depends on this: two buyers must never get the same row. */
     public function test_two_connections_skip_each_others_locked_rows(): void
     {

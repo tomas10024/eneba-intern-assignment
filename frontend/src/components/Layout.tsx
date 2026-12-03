@@ -1,4 +1,5 @@
 import { Link, Outlet, ScrollRestoration } from 'react-router'
+import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
 import { WakingUpNotice } from './WakingUpNotice'
 
@@ -13,9 +14,7 @@ export function Layout() {
           <Link to="/" aria-label="Ameba home">
             <Logo />
           </Link>
-          <Link to="/login" className="text-sm font-semibold">
-            Sign in
-          </Link>
+          <AccountMenu />
         </div>
         <nav aria-label="Main" className="bg-section">
           <div className="mx-auto flex min-h-12.5 max-w-content items-center px-2.5">
