@@ -22,7 +22,7 @@ A working marketplace in Eneba's style. The buying flow is smooth, correct and s
 | React, PHP backend, REST, any database | React + TypeScript, Laravel, Postgres |
 | GitHub link, public address on a free tier | Vercel, Render, Neon |
 | Full AI chat log | `docs/ai-chat-log.md` |
-| Explain the code and justify the scope | README and this file |
+| Explain the code and justify the scope | README, this file and `docs/decisions.md` |
 
 ## Scope
 
@@ -64,19 +64,18 @@ No background workers.
 
 Game -> Product (platform, region, edition) -> Offer (seller, price) -> Key
 
-- `users`, `sessions`
-- `games`, `genres`, `game_genre`, `game_aliases`
-- `platforms`, `regions`, `countries`, `country_region`, `products`
-- `sellers`, `offers` (one per seller and product, price in cents, optional old price for deals)
-- `game_keys`: `offer_id`, `encrypted_code`, `code_hash` (unique), `status`, `order_item_id`, `reserved_until`
-- `orders`: random public ID, `user_id`, `status`, `idempotency_key`, `total_cents`, `reserved_until`, payment provider, payment session ID and expiry, `close_reason`, refund ID
-- `order_items`: `offer_id`, `quantity`, copied title and price
-- `payment_events`: unique event ID per provider
-- `simulated_payment_sessions`: `open`, `complete` or `expired`, amount, order ID
-- `key_reveals`: who revealed which key and when
-- `banners`, `home_blocks`, `product_views`
+The exact tables, and where each rule below is kept, are in [docs/database.md](docs/database.md).
 
-The table list above is a starting point. The rules below decide whether a design is correct.
+- `users`, `sessions`
+- `games` (game, DLC or gift card), `genres`, `game_genre`, `game_aliases`
+- `platforms`, `regions`, `countries`, `country_region`, `editions`, `products`
+- `sellers`, `offers`
+- `orders`, `order_items`, `game_keys`, `key_reveals`
+- `payment_events`, `simulated_payment_sessions`
+- `home_blocks`, `banners`, `product_views`
+- From Laravel: `cache`, `cache_locks` (rate limits)
+
+Cheapest price and stock are calculated when reading. Only `sold_count` is stored.
 
 ### Database rules
 
@@ -91,14 +90,14 @@ How to read: **Database** means a constraint or index makes breaking the rule im
 | G3 | Every connection between tables is a foreign key | Database |
 | G4 | Statuses accept only listed values | Database |
 | G5 | Nothing used by an order can be deleted. Hide it instead | Database |
-| G6 | Public addresses use a unique text (`slug`) for products and a random ID for orders, never a counting number | Database |
+| G6 | Public addresses use a unique text (`slug`) for products and a random ID for orders, keys and payment sessions, never a counting number | Database |
 
 **Catalogue**
 
 | # | Rule | Kept by |
 |---|---|---|
 | C1 | A product belongs to exactly one game, platform and region | Database |
-| C2 | The same game, type, edition, platform and region cannot appear twice. Beware: in Postgres two empty editions count as different | Database |
+| C2 | The same game, edition, platform and region cannot appear twice. The edition is never empty, it is "Standard" | Database |
 | C3 | One offer per seller and product | Database |
 | C4 | A game alias is unique within its game | Database |
 | C5 | The old price is empty or above the price. A deal needs an old price | Database or code |
@@ -133,6 +132,7 @@ How to read: **Database** means a constraint or index makes breaking the rule im
 | O8 | Reserved or sold keys of an item equal its quantity while the order is `pending`, `closing`, `paid` or `fulfilled` | Code |
 | O9 | Status changes only along the arrows in "Order statuses", and only if the old status is still the expected one | Code |
 | O10 | `fulfilled` is saved together with its sold keys, or not at all | Code |
+| O11 | `close_reason` is saved when entering `closing`, and decides between `expired` and `cancelled` | Database and code |
 
 **Payment**
 
@@ -143,7 +143,7 @@ How to read: **Database** means a constraint or index makes breaking the rule im
 | P3 | Repeating "create session" for an order returns the same session | Database and code |
 | P4 | A simulated session leaves `open` once, so it is never both complete and expired | Code, one conditional update |
 | P5 | An order has at most one refund | Database |
-| P6 | The paid amount must equal the order total | Code |
+| P6 | The paid amount must equal the order total, otherwise the order is refunded | Database and code |
 
 **Users and home page**
 
@@ -154,7 +154,7 @@ How to read: **Database** means a constraint or index makes breaking the rule im
 | U3 | A view belongs to a signed-in user or to a guest ID, never both or neither | Database |
 | U4 | Home blocks have a unique position | Database |
 
-**Locking order** (prevents deadlocks): order, then offers by ID, then keys by ID. Never call the payment provider while holding a lock.
+**Locking order** (prevents deadlocks): order, then offers by ID, then keys by ID, then products by ID (for `sold_count`). Never call the payment provider while holding a lock.
 
 ### Questions the design must answer fast
 
@@ -168,20 +168,6 @@ Each needs an index or a stored value:
 6. Orders of one user, newest first
 7. Reservations that ran out
 8. Bestsellers, deals, recently viewed, recommended
-
-### To decide in the database draft
-
-1. Where the reservation end time lives: order only, or also on each key (two copies can disagree)
-2. Old price: on the product or on the offer
-3. Cheapest price, stock and popularity: calculated or stored
-4. Product types: which ones (game, DLC, gift card...)
-5. Operating system: include or leave out
-6. Edition: text, separate table, or part of the title
-7. Where the search text is stored
-
-### Checklist for the draft
-
-For each table: columns, which may be empty, unique rules, connections, what happens on delete, indexes. Then go through every rule number above and write where it is kept.
 
 ## Checkout
 
@@ -198,7 +184,7 @@ For each table: columns, which may be empty, unique rules, connections, what hap
 pending -> paid -> fulfilled
 pending -> closing -> expired | cancelled | paid
 expired | cancelled -> late_payment -> fulfilled | refund_pending
-paid -> refund_pending (only if fulfilment is impossible)
+paid -> refund_pending (only if fulfilment is impossible or the amount is wrong)
 refund_pending -> refunded
 ```
 
@@ -221,10 +207,10 @@ refund_pending -> refunded
 - Price changed or offer sold out: show it, suggest the next offer, require confirmation
 - With Stripe: cards only, minimum total 0.50 euro
 - At most 5 of one offer and 10 keys per order
+- Refunds use an idempotency key; unfinished ones retry on webhooks and order page visits
 - A late payment first reserves free keys, then sells them in the same transaction. The old keys may belong to someone else
 
 **Region check:** the buyer's country is fixed to Lithuania. Usable is shown in green, not usable in pink with a warning. It depends only on the region: each region contains a list of countries, and Global contains all. Eneba's own lists differ per product without a clear pattern, so we deliberately keep it simpler
-- Refunds use an idempotency key; unfinished ones retry on webhooks and order page visits
 
 ## Simulated payment
 
@@ -321,5 +307,6 @@ Real Postgres with separate parallel connections, not SQLite.
 ## Other decisions made
 
 - Design reference: eneba.com was studied on 3 December, see `docs/design-reference.md`
+- Every decision with its reason is in `docs/decisions.md`. New ones are added in the same step they are made
 - Chat log: convert the saved Claude Code transcript to Markdown at the end and check it for personal data
 - Payment: simulated first, Stripe only if time is left
