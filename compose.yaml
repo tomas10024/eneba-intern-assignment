@@ -1,0 +1,38 @@
+name: ameba
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ameba
+      POSTGRES_USER: ameba
+      POSTGRES_PASSWORD: ameba
+    ports:
+      # 5434, so it does not collide with a Postgres already running on 5432.
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ameba -d ameba"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+      target: dev
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./backend:/app
+      # Keeps PHP packages off the slow Windows file share.
+      - vendor:/app/vendor
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  vendor:

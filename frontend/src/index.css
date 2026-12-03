@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+
+/*
+ * Shared design values. Neutral placeholders for now:
+ * replaced after studying the design reference (eneba.com).
+ */
+@theme {
+  --font-sans: system-ui, sans-serif;
+  --color-page: #16131f;
+  --color-surface: #231e31;
+  --color-line: #3a3350;
+  --color-text: #f4f2fa;
+  --color-muted: #b3abc9;
+  --color-brand: #8b5cf6;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}

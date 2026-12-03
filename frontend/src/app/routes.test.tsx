@@ -1,0 +1,40 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { createQueryClient } from './queryClient'
+import { routes } from './routes'
+
+function open(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  return router
+}
+
+beforeEach(() => {
+  vi.stubGlobal('scrollTo', vi.fn())
+})
+
+test('the home page shows the study project note', () => {
+  open('/')
+  expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument()
+  expect(screen.getByText(/not affiliated with Eneba/)).toBeInTheDocument()
+})
+
+test('a guest is sent to sign in and the page is remembered', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ message: 'Unauthenticated.' }, { status: 401 })))
+  const router = open('/orders/abc?from=mail')
+
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  expect(new URLSearchParams(router.state.location.search).get('next')).toBe('/orders/abc?from=mail')
+})
+
+test('a signed-in user can open orders', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ id: 1, name: 'Test', email: 'test@example.com' })))
+  open('/orders')
+  expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument()
+})

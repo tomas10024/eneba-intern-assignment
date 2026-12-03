@@ -1,0 +1,30 @@
+# Render settings. Values marked "sync: false" are typed into Render, never stored here.
+services:
+  - type: web
+    name: ameba-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - { key: APP_NAME, value: Ameba }
+      - { key: APP_ENV, value: production }
+      - { key: APP_DEBUG, value: "false" }
+      - { key: APP_KEY, sync: false }
+      - { key: APP_URL, sync: false }
+      - { key: LOG_CHANNEL, value: stderr }
+      - { key: LOG_LEVEL, value: info }
+      - { key: DB_CONNECTION, value: pgsql }
+      - { key: DB_URL, sync: false }
+      - { key: DB_DIRECT_URL, sync: false }
+      - { key: DB_SSLMODE, value: require }
+      - { key: SESSION_DRIVER, value: database }
+      - { key: SESSION_SECURE_COOKIE, value: "true" }
+      - { key: SESSION_SAME_SITE, value: lax }
+      - { key: CACHE_STORE, value: database }
+      - { key: QUEUE_CONNECTION, value: sync }
+      - { key: SANCTUM_STATEFUL_DOMAINS, sync: false }
+      - { key: ORIGIN_SECRET, sync: false }
