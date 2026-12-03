@@ -1,17 +1,35 @@
 @import 'tailwindcss';
+@import '@fontsource/metropolis/latin-400.css';
+@import '@fontsource/metropolis/latin-600.css';
+@import '@fontsource/metropolis/latin-800.css';
 
-/*
- * Shared design values. Neutral placeholders for now:
- * replaced after studying the design reference (eneba.com).
- */
+/* Shared design values. Where they come from: docs/design-reference.md */
 @theme {
-  --font-sans: system-ui, sans-serif;
-  --color-page: #16131f;
-  --color-surface: #231e31;
-  --color-line: #3a3350;
-  --color-text: #f4f2fa;
-  --color-muted: #b3abc9;
-  --color-brand: #8b5cf6;
+  --font-sans: 'Metropolis', Arial, Helvetica, sans-serif;
+
+  --color-page: #4618ac;
+  --color-section: #351183;
+  --color-card: #1f0a4d;
+  --color-panel: #5825cc;
+  --color-panel-strong: #7a4edf;
+  --color-action: #fad318;
+  --color-mint: #63e3c2;
+  --color-region: #23c299;
+  --color-discount: #84e916;
+  --color-warning: #e76a8c;
+  --color-danger: #eb002e;
+  --color-text: #ffffff;
+  --color-soft: #dcd8e6;
+  --color-muted: #b3aac9;
+
+  --text-label: 0.625rem;
+  --text-button: 0.9375rem;
+  --text-price: 1.375rem;
+  --text-offer-price: 1.75rem;
+  --text-title: 1.875rem;
+  --text-title--line-height: 1.25;
+
+  --container-content: 77.5rem;
 }
 
 body {

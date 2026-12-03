@@ -66,7 +66,7 @@ Game -> Product (platform, region, edition) -> Offer (seller, price) -> Key
 
 - `users`, `sessions`
 - `games`, `genres`, `game_genre`, `game_aliases`
-- `platforms`, `regions`, `products`
+- `platforms`, `regions`, `countries`, `country_region`, `products`
 - `sellers`, `offers` (one per seller and product, price in cents, optional old price for deals)
 - `game_keys`: `offer_id`, `encrypted_code`, `code_hash` (unique), `status`, `order_item_id`, `reserved_until`
 - `orders`: random public ID, `user_id`, `status`, `idempotency_key`, `total_cents`, `reserved_until`, payment provider, payment session ID and expiry, `close_reason`, refund ID
@@ -76,16 +76,118 @@ Game -> Product (platform, region, edition) -> Offer (seller, price) -> Key
 - `key_reveals`: who revealed which key and when
 - `banners`, `home_blocks`, `product_views`
 
-**Database rules**
-- A key has at most one order item. A sold key must have one
-- At most one open (`pending` or `closing`) order per user, through a partial unique index
-- Unique `idempotency_key` per user
+The table list above is a starting point. The rules below decide whether a design is correct.
+
+### Database rules
+
+How to read: **Database** means a constraint or index makes breaking the rule impossible. **Code** means Laravel keeps it inside a transaction and a test proves it.
+
+**General**
+
+| # | Rule | Kept by |
+|---|---|---|
+| G1 | Money is a whole number of cents, never a decimal. Prices are above 0 | Database |
+| G2 | Times are stored with time zone | Database |
+| G3 | Every connection between tables is a foreign key | Database |
+| G4 | Statuses accept only listed values | Database |
+| G5 | Nothing used by an order can be deleted. Hide it instead | Database |
+| G6 | Public addresses use a unique text (`slug`) for products and a random ID for orders, never a counting number | Database |
+
+**Catalogue**
+
+| # | Rule | Kept by |
+|---|---|---|
+| C1 | A product belongs to exactly one game, platform and region | Database |
+| C2 | The same game, type, edition, platform and region cannot appear twice. Beware: in Postgres two empty editions count as different | Database |
+| C3 | One offer per seller and product | Database |
+| C4 | A game alias is unique within its game | Database |
+| C5 | The old price is empty or above the price. A deal needs an old price | Database or code |
+| C6 | Only active offers with an available key can be bought | Code |
+| C7 | A region contains each country at most once. A product can be used in a country only if its region contains it | Database and code |
+| C8 | The price on a card is the cheapest offer that can be bought | Code |
+
+**Keys**
+
+| # | Rule | Kept by |
+|---|---|---|
+| K1 | A key belongs to exactly one offer | Database |
+| K2 | The same key text cannot exist twice (keyed hash) | Database |
+| K3 | A key has at most one order item. There is one place for it, so it cannot be sold twice | Database |
+| K4 | `available`: no order item. `reserved`: has an order item. `sold`: has an order item and a sold time | Database |
+| K5 | The key and its order item have the same offer | Database |
+| K6 | A sold key never changes status or owner | Code |
+| K7 | Key text is stored only encrypted | Code |
+| K8 | Every reveal is recorded with user, key and time | Code |
+
+**Orders**
+
+| # | Rule | Kept by |
+|---|---|---|
+| O1 | An order belongs to one user | Database |
+| O2 | At most one `pending` or `closing` order per user | Database |
+| O3 | The idempotency key is unique per user. The same key with a different cart is refused | Database and code |
+| O4 | Title, seller name and price are copied into the order item and never change | Code |
+| O5 | One item per offer in an order. Quantity is 1 to 5 | Database |
+| O6 | At most 10 keys per order | Code |
+| O7 | Total equals the sum of its items | Code |
+| O8 | Reserved or sold keys of an item equal its quantity while the order is `pending`, `closing`, `paid` or `fulfilled` | Code |
+| O9 | Status changes only along the arrows in "Order statuses", and only if the old status is still the expected one | Code |
+| O10 | `fulfilled` is saved together with its sold keys, or not at all | Code |
+
+**Payment**
+
+| # | Rule | Kept by |
+|---|---|---|
+| P1 | A payment event is handled once (provider and event ID) | Database |
+| P2 | A payment session belongs to one order (provider and session ID) | Database |
+| P3 | Repeating "create session" for an order returns the same session | Database and code |
+| P4 | A simulated session leaves `open` once, so it is never both complete and expired | Code, one conditional update |
+| P5 | An order has at most one refund | Database |
+| P6 | The paid amount must equal the order total | Code |
+
+**Users and home page**
+
+| # | Rule | Kept by |
+|---|---|---|
+| U1 | Email is unique, ignoring capital letters | Database |
+| U2 | Recently viewed has one row per visitor and product; a new view updates its time | Database |
+| U3 | A view belongs to a signed-in user or to a guest ID, never both or neither | Database |
+| U4 | Home blocks have a unique position | Database |
+
+**Locking order** (prevents deadlocks): order, then offers by ID, then keys by ID. Never call the payment provider while holding a lock.
+
+### Questions the design must answer fast
+
+Each needs an index or a stored value:
+
+1. Available keys of one offer
+2. Cheapest offer of a product that can be bought
+3. Store page with filters, count per filter option, sorting and pagination
+4. Search by title, alias, prefix and similarity
+5. Offers of one product, cheapest first
+6. Orders of one user, newest first
+7. Reservations that ran out
+8. Bestsellers, deals, recently viewed, recommended
+
+### To decide in the database draft
+
+1. Where the reservation end time lives: order only, or also on each key (two copies can disagree)
+2. Old price: on the product or on the offer
+3. Cheapest price, stock and popularity: calculated or stored
+4. Product types: which ones (game, DLC, gift card...)
+5. Operating system: include or leave out
+6. Edition: text, separate table, or part of the title
+7. Where the search text is stored
+
+### Checklist for the draft
+
+For each table: columns, which may be empty, unique rules, connections, what happens on delete, indexes. Then go through every rule number above and write where it is kept.
 
 ## Checkout
 
-1. The cart is in browser storage and holds offer ID and quantity, never prices. Laravel validates it
+1. The cart is in browser storage and holds offer ID and quantity, never prices. Laravel validates it. "Add to cart" on a card adds the cheapest offer in stock. Quantity changes only in the cart
 2. The browser sends one idempotency key per checkout attempt
-3. One transaction creates the order and reserves all keys, or nothing. Offers are locked in ID order, and keys use `FOR UPDATE SKIP LOCKED`
+3. "Continue" in the payment step starts the order; "Proceed to checkout" reserves nothing. One transaction creates the order and reserves all keys, or nothing. Offers are locked in ID order, and keys use `FOR UPDATE SKIP LOCKED`
 4. After the commit, create the payment session (30-minute expiry as a backup) with a provider idempotency key
 5. The webhook and the return page call the same function: check with the provider, save `paid`, mark keys `sold`, save `fulfilled`
 6. The order page shows "Reveal key". Each reveal is logged
@@ -119,6 +221,9 @@ refund_pending -> refunded
 - Price changed or offer sold out: show it, suggest the next offer, require confirmation
 - With Stripe: cards only, minimum total 0.50 euro
 - At most 5 of one offer and 10 keys per order
+- A late payment first reserves free keys, then sells them in the same transaction. The old keys may belong to someone else
+
+**Region check:** the buyer's country is fixed to Lithuania. Usable is shown in green, not usable in pink with a warning. It depends only on the region: each region contains a list of countries, and Global contains all. Eneba's own lists differ per product without a clear pattern, so we deliberately keep it simpler
 - Refunds use an idempotency key; unfinished ones retry on webhooks and order page visits
 
 ## Simulated payment
@@ -215,6 +320,6 @@ Real Postgres with separate parallel connections, not SQLite.
 
 ## Other decisions made
 
-- Design reference: study eneba.com in the browser, then record colours, fonts, spacing and components
+- Design reference: eneba.com was studied on 3 December, see `docs/design-reference.md`
 - Chat log: convert the saved Claude Code transcript to Markdown at the end and check it for personal data
 - Payment: simulated first, Stripe only if time is left
