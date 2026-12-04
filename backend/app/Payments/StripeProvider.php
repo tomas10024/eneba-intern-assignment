@@ -41,7 +41,6 @@ class StripeProvider implements PaymentProvider
 
         $session = $this->send('post', '/checkout/sessions', [
             'mode' => 'payment',
-            'payment_method_types' => ['card'],
             'line_items' => [[
                 'quantity' => 1,
                 'price_data' => ['currency' => 'eur', 'unit_amount' => $amountCents, 'product_data' => ['name' => 'Ameba order']],
