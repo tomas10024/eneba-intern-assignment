@@ -30,3 +30,7 @@ services:
       - { key: ORIGIN_SECRET, sync: false }
       - { key: GAME_KEY_SECRET, sync: false }
       - { key: SIMULATED_PAYMENT_SECRET, sync: false }
+      # Decision 146. Without them new orders use the simulated provider. docs/deployment.md, step 9.
+      - { key: PAYMENT_PROVIDER, sync: false }
+      - { key: STRIPE_SECRET_KEY, sync: false }
+      - { key: STRIPE_WEBHOOK_SECRET, sync: false }

@@ -10,12 +10,12 @@ Not affiliated with Eneba. No real payments. The plan is in [PLAN.md](PLAN.md), 
 1. Search for a game, even with a typo ("eldn ring"), or browse the store.
 2. Open a product, press **Buy now**, then **Proceed to checkout**.
 3. Create an account with any made-up email. No email is ever sent.
-4. On the simulated payment page press **Pay**. No card is asked for and no money moves. The other buttons show what can go wrong: a declined card, a webhook that comes late or twice.
+4. On the simulated payment page press **Pay**. No card is asked for and no money moves. The other buttons show what can go wrong: a declined card, a webhook that comes late or twice. If the checkout says **Card, Stripe test mode** instead, you pay on Stripe's page with the test card `4242 4242 4242 4242`, any future date and any 3 digits. No money moves there either.
 5. On the order page press **Reveal key**. The key is fake.
 
 The server sleeps on the free plan. If it was not used for 15 minutes, the first request takes about a minute and the page says "The server is waking up".
 
-**Status:** everything in the plan is built: login, store with filters, counts, sorting and pages, product page with several sellers, search with typos, suggestions and limits, homepage blocks with recently viewed and recommended products, checkout with reserved keys, simulated payment, delivery and refunds, order history. Tests: [docs/tests.md](docs/tests.md).
+**Status:** everything in the plan is built: login, store with filters, counts, sorting and pages, product page with several sellers, search with typos, suggestions and limits, homepage blocks with recently viewed and recommended products, checkout with reserved keys, simulated payment and Stripe test mode, delivery and refunds, order history. Tests: [docs/tests.md](docs/tests.md).
 
 ## Parts
 
@@ -73,7 +73,7 @@ Backend tests use real Postgres (`ameba_test`) and refuse to run on any other da
 
 1. **Cart:** only offer IDs and quantities in the browser. Prices and stock always come from Laravel.
 2. **Continue:** `StartOrder` locks the user and the offers, checks the shown total, creates the order and reserves all keys, or does nothing.
-3. **Payment:** a simulated provider with its own sessions. No real money, no card fields. Buttons also show what can go wrong.
+3. **Payment:** a simulated provider with its own sessions (no real money, no card fields; buttons also show what can go wrong), or Stripe's hosted Checkout page in test mode. The setting `PAYMENT_PROVIDER` picks one for new orders (decision 146).
 4. **Webhook or return page:** both run `CheckPayment`, which asks the provider. `RecordPayment` saves the payment, `DeliverOrder` sells the keys or `RefundOrder` gives the money back.
 5. **Order page:** "Reveal key" decrypts one key and records it.
 
@@ -90,7 +90,7 @@ Two parts are deep, the rest is normal or simple, because two days allow one or 
 
 ## Known limits
 
-- **Payments are simulated.** There is no real payment provider, so no real card page.
+- **No real money.** Payments are simulated, or go through Stripe in test mode, which takes only test cards. Live Stripe keys are refused (B76).
 - **The server sleeps** on Render's free plan, so the first request after 15 minutes takes about a minute.
 - **No email:** no password reset and no email check. A forgotten password cannot be recovered (the sign-up page says so).
 - **One country:** the buyer is always in Lithuania, so "works in your country" means Lithuania (decision 48).
@@ -105,4 +105,4 @@ Frontend on Vercel (https://eneba-intern-assignment-seven.vercel.app), Laravel o
 |---|---|
 | Vercel | Root folder `frontend`, `ORIGIN_SECRET` |
 | `frontend/vercel.json` | Replace `REPLACE-WITH-RENDER-ADDRESS` |
-| Render | `APP_KEY`, `APP_URL`, `DB_URL` (pooled), `DB_DIRECT_URL` (direct), `SANCTUM_STATEFUL_DOMAINS` (Vercel address without `https://`), `ORIGIN_SECRET` (same as Vercel), `GAME_KEY_SECRET` (`base64:` and 32 random bytes; losing it makes all keys unreadable), `SIMULATED_PAYMENT_SECRET` (the same form) |
+| Render | `APP_KEY`, `APP_URL`, `DB_URL` (pooled), `DB_DIRECT_URL` (direct), `SANCTUM_STATEFUL_DOMAINS` (Vercel address without `https://`), `ORIGIN_SECRET` (same as Vercel), `GAME_KEY_SECRET` (`base64:` and 32 random bytes; losing it makes all keys unreadable), `SIMULATED_PAYMENT_SECRET` (the same form). For Stripe: `PAYMENT_PROVIDER` (`stripe`), `STRIPE_SECRET_KEY` (`sk_test_…`), `STRIPE_WEBHOOK_SECRET` (`whsec_…`) |

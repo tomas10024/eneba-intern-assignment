@@ -3,7 +3,7 @@
 namespace App\Checkout;
 
 use App\Models\Order;
-use App\Payments\PaymentProvider;
+use App\Payments\PaymentProviders;
 use App\Payments\PaymentProviderUnavailable;
 
 /**
@@ -13,7 +13,7 @@ use App\Payments\PaymentProviderUnavailable;
 class CheckPayment
 {
     public function __construct(
-        private PaymentProvider $provider,
+        private PaymentProviders $providers,
         private PaymentSession $session,
         private RecordPayment $recordPayment,
         private DeliverOrder $deliver,
@@ -34,7 +34,7 @@ class CheckPayment
 
     private function ask(Order $order): Order
     {
-        $state = $this->provider->check($this->session->idOf($order));
+        $state = $this->providers->for($order)->check($this->session->idOf($order));
 
         if ($state->isPaid()) {
             return $this->recordPayment->handle($order, $state->paidAmountCents);

@@ -29,6 +29,8 @@ def scrub(text: str) -> str:
     text = re.sub(re.escape(args.email), '[email removed]', text, flags=re.I)
     # C:\Users\name, C:\\Users\\name, /c/Users/name, C--Users-name (the transcript folder name)
     text = re.sub(r'([Uu]sers(?:\\\\|\\|/|-))' + user + r'(?=$|[\\/\-"\'\s`:)\]])', r'\1[user]', text)
+    # This script's own command, quoted in the conversation
+    text = re.sub(r'(--user\s+)' + user + r'\b', r'\1[user]', text)
     return text
 
 

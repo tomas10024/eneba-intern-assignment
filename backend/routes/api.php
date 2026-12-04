@@ -10,6 +10,7 @@ use App\Http\Controllers\Home\ProductViewController;
 use App\Http\Controllers\Orders\OrderController;
 use App\Http\Controllers\Payments\SimulatedPaymentController;
 use App\Http\Controllers\Payments\SimulatedWebhookController;
+use App\Http\Controllers\Payments\StripeWebhookController;
 use App\Http\Controllers\Search\SuggestionController;
 use App\Http\Middleware\ContinueOrdersAfterwards;
 use App\Http\Middleware\RequireSession;
@@ -47,8 +48,9 @@ Route::middleware(ContinueOrdersAfterwards::class)->group(function (): void {
     Route::post('/cart/validate', [CartController::class, 'check'])->middleware('throttle:cart');
 });
 
-// The payment provider calls this. Its signature is checked first.
+// The payment providers call these. The signature is checked first.
 Route::post('/payments/simulated/webhook', SimulatedWebhookController::class);
+Route::post('/payments/stripe/webhook', StripeWebhookController::class);
 
 // Addresses that know the visitor: session, cookies and protection against request forgery.
 Route::middleware('visitor')->group(function (): void {

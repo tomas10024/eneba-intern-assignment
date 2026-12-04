@@ -7,6 +7,7 @@ import { useCart } from '../features/cart/cartStorage'
 import { CART_CHECK_KEY, useCartCheck } from '../features/cart/useCartCheck'
 import { RegionName } from '../features/catalogue/RegionName'
 import { CheckoutSteps } from '../features/checkout/CheckoutSteps'
+import { isOwnPage, openProviderPage } from '../features/checkout/orders'
 import { useStartOrder } from '../features/checkout/useOrders'
 import { ApiError } from '../lib/api'
 import { messageOf } from '../lib/errors'
@@ -40,9 +41,12 @@ export function CheckoutPage() {
     if (!data || !isReady || start.isPending) return
 
     start.mutate(data.total_cents, {
-      onSuccess: (order) =>
+      onSuccess: (order) => {
+        const payment = order.status === 'pending' ? order.payment_url : null
         // Replaced, so Back from payment does not start the checkout again.
-        navigate(order.status === 'pending' && order.payment_session_id ? `/pay/${order.payment_session_id}` : `/orders/${order.id}`, { replace: true }),
+        if (payment && !isOwnPage(payment)) openProviderPage(payment)
+        else void navigate(payment ?? `/orders/${order.id}`, { replace: true })
+      },
       onError: () => void client.invalidateQueries({ queryKey: CART_CHECK_KEY }),
     })
   }
@@ -57,10 +61,17 @@ export function CheckoutPage() {
         <fieldset>
           <legend className="mb-3 font-semibold">Payment method</legend>
           <label className="flex h-20 cursor-pointer items-center justify-between bg-section px-5 font-semibold has-focus-visible:outline-2 has-focus-visible:outline-action">
-            <span>
-              Simulated payment
-              <span className="block text-sm font-normal text-soft">No real money. No card details.</span>
-            </span>
+            {data?.payment_provider === 'stripe' ? (
+              <span>
+                Card, Stripe test mode
+                <span className="block text-sm font-normal text-soft">You pay on Stripe's page. Only test cards work, like 4242 4242 4242 4242.</span>
+              </span>
+            ) : (
+              <span>
+                Simulated payment
+                <span className="block text-sm font-normal text-soft">No real money. No card details.</span>
+              </span>
+            )}
             <input type="radio" name="method" defaultChecked className="size-5 accent-action" />
           </label>
         </fieldset>

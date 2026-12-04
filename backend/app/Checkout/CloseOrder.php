@@ -3,14 +3,14 @@
 namespace App\Checkout;
 
 use App\Models\Order;
-use App\Payments\PaymentProvider;
+use App\Payments\PaymentProviders;
 use App\Payments\PaymentProviderUnavailable;
 
 /** Ends an unpaid order. Keys are released only after the provider says nobody can pay any more (decision 28). */
 class CloseOrder
 {
     public function __construct(
-        private PaymentProvider $provider,
+        private PaymentProviders $providers,
         private PaymentSession $session,
         private RecordPayment $recordPayment,
     ) {}
@@ -26,7 +26,7 @@ class CloseOrder
         }
 
         try {
-            $state = $this->provider->expire($this->session->idOf($order));
+            $state = $this->providers->for($order)->expire($this->session->idOf($order));
         } catch (PaymentProviderUnavailable) {
             return $order;
         }

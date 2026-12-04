@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { mainButton, secondButton } from '../components/buttons'
 import { ErrorBox } from '../components/ErrorBox'
 import { usePageTitle } from '../components/usePageTitle'
 import { CheckoutSteps } from '../features/checkout/CheckoutSteps'
-import { hasEnded, statusText, type Order } from '../features/checkout/orders'
+import { hasEnded, isOwnPage, statusText, type Order } from '../features/checkout/orders'
 import { RevealedKey } from '../features/checkout/RevealedKey'
 import { useCancelOrder, useCheckPayment, useOpenPayment, useOrder } from '../features/checkout/useOrders'
 import { formatTime, useSecondsLeft } from '../features/checkout/useSecondsLeft'
@@ -62,7 +62,9 @@ function EndedOrder({ order }: { order: Order }) {
 }
 
 function UnfinishedOrder({ order, receivedAt }: { order: Order; receivedAt: number }) {
-  const isReturn = (useLocation().state as { returned?: boolean } | null)?.returned === true
+  // From the simulated page, or from Stripe's page, which can only add "?returned=1" to the address.
+  const [search] = useSearchParams()
+  const isReturn = (useLocation().state as { returned?: boolean } | null)?.returned === true || search.get('returned') === '1'
   const left = useSecondsLeft(order.seconds_left, receivedAt)
   const checks = useChecks(order, isReturn)
   const open = useOpenPayment(order.id)
@@ -91,12 +93,16 @@ function UnfinishedOrder({ order, receivedAt }: { order: Order; receivedAt: numb
         </p>
       )}
       <div className="flex flex-wrap gap-3">
-        {isPending && left > 0 && order.payment_session_id && (
-          <Link to={`/pay/${order.payment_session_id}`} className={mainButton}>
+        {isPending && left > 0 && order.payment_url && (isOwnPage(order.payment_url) ? (
+          <Link to={order.payment_url} className={mainButton}>
             Continue payment
           </Link>
-        )}
-        {isPending && left > 0 && !order.payment_session_id && (
+        ) : (
+          <a href={order.payment_url} className={mainButton}>
+            Continue payment
+          </a>
+        ))}
+        {isPending && left > 0 && !order.payment_url && (
           <button type="button" disabled={open.isPending} onClick={() => open.mutate(undefined)} className={mainButton}>
             {open.isPending ? 'Please wait…' : 'Try payment again'}
           </button>

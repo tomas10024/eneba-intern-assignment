@@ -18,7 +18,7 @@ class SimulatedProvider implements PaymentProvider
         return 'simulated';
     }
 
-    public function createSession(string $orderId, int $amountCents, CarbonInterface $expiresAt): string
+    public function createSession(string $orderId, int $amountCents, CarbonInterface $expiresAt): PaymentPage
     {
         $this->refuseInsideTransaction();
 
@@ -32,7 +32,9 @@ class SimulatedProvider implements PaymentProvider
             'created_at' => now(),
         ]);
 
-        return DB::table(self::TABLE)->where('order_id', $order)->value('id');
+        $id = DB::table(self::TABLE)->where('order_id', $order)->value('id');
+
+        return new PaymentPage($id, "/pay/{$id}");
     }
 
     public function check(string $sessionId): PaymentState

@@ -69,6 +69,30 @@ Claude puts the Render address into `frontend/vercel.json` in place of `REPLACE-
 - Sign out and in again, the session survives a reload
 - `/orders` of a signed-out visitor goes to sign in
 
+## 9. Stripe test mode (you, optional)
+
+Decision 146. Until this is done, new orders use the simulated provider. Stripe's test mode needs no bank card and moves no money.
+
+1. Create a Stripe account at https://dashboard.stripe.com/register. Stay in **test mode** (the "Test mode" switch, or a sandbox).
+2. **Developers -> API keys:** copy the **Secret key**. It must start with `sk_test_`. Ameba refuses live keys.
+3. **Developers -> Webhooks -> Add endpoint** (in newer dashboards: **Add destination**, then **Webhook endpoint**):
+   - Address: `https://<your Vercel name>.vercel.app/api/payments/stripe/webhook`. The Vercel address, not Render's: Render answers only requests that came through Vercel (B77).
+   - Events: `checkout.session.completed` and `checkout.session.expired`.
+   - Then copy the endpoint's **Signing secret** (`whsec_…`).
+4. **Render -> ameba-api -> Environment:** add
+
+| Value | What |
+|---|---|
+| `PAYMENT_PROVIDER` | `stripe` |
+| `STRIPE_SECRET_KEY` | From step 2 |
+| `STRIPE_WEBHOOK_SECRET` | From step 3 |
+
+   Save. Render starts again with the new values.
+5. Try it: the checkout now says **Card, Stripe test mode**. Pay with `4242 4242 4242 4242`, any future date, any 3 digits, any name. `4000 0000 0000 0002` is a declined card. After paying, Stripe sends you back to the order page, which shows the key.
+6. In Stripe, **Developers -> Webhooks -> your endpoint** lists every message and Ameba's answer (204 is right).
+
+To go back: set `PAYMENT_PROVIDER` to `simulated`. Keep the two Stripe values, so orders already started with Stripe can still finish.
+
 ## Good to know
 
 - Render sleeps after 15 minutes without visitors and needs about a minute to wake. The page says so.

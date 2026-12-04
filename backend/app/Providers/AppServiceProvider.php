@@ -5,7 +5,10 @@ namespace App\Providers;
 use App\Http\VisitorAddress;
 use App\Keys\KeyVault;
 use App\Payments\PaymentProvider;
-use App\Payments\SimulatedProvider;
+use App\Payments\PaymentProviders;
+use App\Payments\StripeProvider;
+use App\Payments\StripeWebhook;
+use App\Payments\WebhookHandler;
 use App\Payments\WebhookSignature;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -18,7 +21,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(KeyVault::class, fn () => new KeyVault(config('keys.secret')));
         $this->app->singleton(WebhookSignature::class, fn () => new WebhookSignature(config('payments.simulated.webhook_secret')));
-        $this->app->singleton(PaymentProvider::class, SimulatedProvider::class);
+        $this->app->bind(StripeProvider::class, fn () => new StripeProvider(config('payments.stripe.secret_key')));
+        $this->app->bind(StripeWebhook::class, fn ($app) => new StripeWebhook($app->make(WebhookHandler::class), config('payments.stripe.webhook_secret')));
+        // The provider for new orders. An existing order asks PaymentProviders for its own.
+        $this->app->bind(PaymentProvider::class, fn ($app) => $app->make(PaymentProviders::class)->current());
     }
 
     public function boot(): void

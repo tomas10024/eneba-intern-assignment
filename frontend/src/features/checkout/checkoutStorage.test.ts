@@ -15,7 +15,7 @@ const order = (status: OrderStatus, id = 'a'): Order => ({
   total_cents: 100,
   created_at: '2026-12-03T10:00:00Z',
   seconds_left: 0,
-  payment_session_id: null,
+  payment_url: null,
   titles: ['Game'],
   items: [{ offer_id: 1, title: 'Game', product_slug: 'game', seller: 'Anna', quantity: 2, unit_price_cents: 50, key_ids: [] }],
 })

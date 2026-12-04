@@ -4,7 +4,10 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { fakeServer, openPage, problem } from '../../test/fakeServer'
 import { clearCart, getCart, setQuantity } from '../cart/cartStorage'
 import { awaitOrder, forgetCheckout } from './checkoutStorage'
-import type { Order } from './orders'
+import { openProviderPage, type Order } from './orders'
+
+// Leaving for Stripe's page cannot happen in the test browser.
+vi.mock('./orders', async (original) => ({ ...(await original<typeof import('./orders')>()), openProviderPage: vi.fn() }))
 
 const product = {
   slug: 'game',
@@ -14,7 +17,7 @@ const product = {
   cover: { title: 'Game', color: '#112233', pattern: 'dots' },
 }
 const line = { offer_id: 1, quantity: 1, status: 'ok', available: 5, product, seller: 'Anna', price_cents: 1000, next_offer: null }
-const cart = (lines: object[] = [line], total = 1000) => ({ lines, total_cents: total, can_be_bought: lines.every((one) => (one as typeof line).status === 'ok') })
+const cart = (lines: object[] = [line], total = 1000) => ({ lines, total_cents: total, can_be_bought: lines.every((one) => (one as typeof line).status === 'ok'), payment_provider: 'simulated' })
 
 const order = (changes: Partial<Order> = {}): Order => ({
   id: 'order-1',
@@ -23,12 +26,12 @@ const order = (changes: Partial<Order> = {}): Order => ({
   total_cents: 1000,
   created_at: '2026-12-03T10:00:00Z',
   seconds_left: 600,
-  payment_session_id: 'session-1',
+  payment_url: '/pay/session-1',
   titles: ['Game EUROPE'],
   items: [{ offer_id: 1, title: 'Game EUROPE', product_slug: 'game', seller: 'Anna', quantity: 1, unit_price_cents: 1000, key_ids: [] }],
   ...changes,
 })
-const fulfilled = () => order({ status: 'fulfilled', seconds_left: 0, payment_session_id: null, items: [{ ...order().items[0], key_ids: ['key-1'] }] })
+const fulfilled = () => order({ status: 'fulfilled', seconds_left: 0, payment_url: null, items: [{ ...order().items[0], key_ids: ['key-1'] }] })
 const payment = (changes: object = {}) => ({ status: 'open', amount_cents: 1000, is_answering: true, order: order(), ...changes })
 
 let server: ReturnType<typeof fakeServer>
@@ -55,6 +58,38 @@ async function pressContinue() {
   await waitFor(() => expect(next).toBeEnabled())
   await userEvent.click(next)
 }
+
+const stripePage = 'https://checkout.stripe.com/c/pay/cs_test_1'
+
+test('with Stripe, the checkout names it and sends the buyer to its page', async () => {
+  server.answers['POST /cart/validate'] = () => Response.json({ ...cart(), payment_provider: 'stripe' })
+  server.answers['POST /orders'] = () => Response.json(order({ payment_url: stripePage }), { status: 201 })
+  setQuantity(1, 1)
+  openPage('/checkout')
+
+  expect(await screen.findByRole('radio', { name: /Card, Stripe test mode/ })).toBeChecked()
+  const next = await button('Continue')
+  await waitFor(() => expect(next).toBeEnabled())
+  await userEvent.click(next)
+
+  await waitFor(() => expect(openProviderPage).toHaveBeenCalledWith(stripePage))
+})
+
+test('a Stripe order links back to Stripe, and coming back from it checks the payment a few times', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    server.answers['GET /orders/order-1'] = () => Response.json(order({ payment_url: stripePage }))
+    server.answers['POST /orders/order-1/check-payment'] = () => Response.json(order({ payment_url: stripePage }))
+    // Stripe can only add "?returned=1" to the address.
+    openPage('/orders/order-1?returned=1')
+
+    expect(await screen.findByRole('link', { name: 'Continue payment' })).toHaveAttribute('href', stripePage)
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
+    expect(server.to('POST', '/orders/order-1/check-payment')).toHaveLength(4)
+  } finally {
+    vi.useRealTimers()
+  }
+})
 
 test('the whole way: cart, payment, key', async () => {
   server.answers['POST /simulated-payments/session-1/complete'] = () => Response.json(payment({ status: 'complete', order: fulfilled() }))
@@ -166,7 +201,7 @@ test('an attempt that another tab already finished does not swallow a new purcha
   // The old order was settled in another tab, so it is not awaited any more.
   let first = true
   server.answers['POST /orders'] = () => {
-    const answer = first ? fulfilled() : order({ id: 'order-2', payment_session_id: 'session-1' })
+    const answer = first ? fulfilled() : order({ id: 'order-2', payment_url: '/pay/session-1' })
     first = false
     return Response.json(answer)
   }
@@ -371,7 +406,7 @@ test('a failed cart check can be tried again, in the cart and at checkout', asyn
 })
 
 test('an order whose payment could not be opened can try again', async () => {
-  const withoutPayment = () => Response.json(order({ payment_session_id: null }))
+  const withoutPayment = () => Response.json(order({ payment_url: null }))
   server.answers['GET /orders/order-1'] = withoutPayment
   server.answers['POST /orders/order-1/check-payment'] = withoutPayment
   server.answers['POST /orders/order-1/open-payment'] = () => Response.json(order())

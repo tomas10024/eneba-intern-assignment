@@ -4,7 +4,7 @@ namespace Tests\Feature\Checkout;
 
 use App\Models\Order;
 use App\Models\User;
-use App\Payments\PaymentProvider;
+use App\Payments\PaymentPage;
 use App\Payments\PaymentProviderUnavailable;
 use App\Payments\SimulatedProvider;
 use Illuminate\Support\Facades\DB;
@@ -237,9 +237,9 @@ class StartOrderTest extends CheckoutTestCase
     public function test_an_order_without_a_payment_session_can_get_it_later(): void
     {
         $this->addKeys(1, 1);
-        $this->app->instance(PaymentProvider::class, new class extends SimulatedProvider
+        $this->app->instance(SimulatedProvider::class, new class extends SimulatedProvider
         {
-            public function createSession(string $orderId, int $amountCents, $expiresAt): string
+            public function createSession(string $orderId, int $amountCents, $expiresAt): PaymentPage
             {
                 throw new PaymentProviderUnavailable;
             }
@@ -249,10 +249,23 @@ class StartOrderTest extends CheckoutTestCase
         $this->assertKeys(['reserved' => 1]);
         $this->postJson("/api/orders/{$id}/open-payment")->assertServiceUnavailable()->assertJson(['reason' => 'provider_unavailable']);
 
-        $this->app->instance(PaymentProvider::class, new SimulatedProvider);
+        $this->app->instance(SimulatedProvider::class, new SimulatedProvider);
         $session = $this->postJson("/api/orders/{$id}/open-payment")->assertOk()->json('payment_session_id');
         $this->assertNotNull($session);
         $this->postJson("/api/orders/{$id}/open-payment")->assertJsonPath('payment_session_id', $session);
+    }
+
+    public function test_orders_from_before_the_payment_address_get_it(): void
+    {
+        $this->addKeys(1, 1);
+        $order = $this->startedOrder();
+        $migration = ['--path' => 'database/migrations/2026_12_04_000004_add_payment_url_to_orders.php'];
+
+        $this->artisan('migrate:rollback', $migration)->assertSuccessful();
+        $this->artisan('migrate', $migration)->assertSuccessful();
+
+        $this->assertSame("/pay/{$order->payment_session_id}", $order->fresh()->payment_url);
+        $this->getJson("/api/orders/{$order->public_id}")->assertJsonPath('payment_url', "/pay/{$order->payment_session_id}");
     }
 
     public function test_a_session_created_just_before_a_crash_is_found_again(): void

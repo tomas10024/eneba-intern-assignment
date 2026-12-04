@@ -22,6 +22,8 @@ class OrderJson
             // A length, not a time: the buyer's clock may be wrong.
             'seconds_left' => $order->status === OrderStatus::Pending ? max(0, (int) now()->diffInSeconds($order->reserved_until)) : 0,
             'payment_session_id' => $order->status === OrderStatus::Pending ? $order->payment_session_id : null,
+            // Where the buyer pays: "/pay/…" in Ameba, or Stripe's page.
+            'payment_url' => $order->status === OrderStatus::Pending && $order->payment_session_id !== null ? $order->payment_url : null,
             'titles' => $order->items->pluck('product_title')->all(),
         ];
     }

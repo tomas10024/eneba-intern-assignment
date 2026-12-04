@@ -16,7 +16,8 @@ export type ShortOrder = {
   total_cents: number
   created_at: string
   seconds_left: number
-  payment_session_id: string | null
+  /** Where the buyer pays, while the order waits for payment. */
+  payment_url: string | null
   titles: string[]
 }
 
@@ -31,6 +32,16 @@ export type OrderItem = {
 }
 
 export type Order = ShortOrder & { items: OrderItem[] }
+
+/** "/pay/…" is Ameba's simulated payment page. Stripe's page is another website (decision 146). */
+export function isOwnPage(url: string): boolean {
+  return url.startsWith('/')
+}
+
+/** Leaves Ameba for the provider's page. Replaced, so Back does not start the checkout again. */
+export function openProviderPage(url: string) {
+  window.location.replace(url)
+}
 
 export const statusText: Record<OrderStatus, string> = {
   pending: 'Waiting for payment',

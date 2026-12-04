@@ -14,12 +14,8 @@ interface PaymentProvider
 {
     public function name(): string;
 
-    /**
-     * The same order always gets the same session.
-     *
-     * @return string session ID
-     */
-    public function createSession(string $orderId, int $amountCents, CarbonInterface $expiresAt): string;
+    /** The same order always gets the same session. */
+    public function createSession(string $orderId, int $amountCents, CarbonInterface $expiresAt): PaymentPage;
 
     public function check(string $sessionId): PaymentState;
 

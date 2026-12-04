@@ -3,7 +3,7 @@
 namespace App\Checkout;
 
 use App\Models\Order;
-use App\Payments\PaymentProvider;
+use App\Payments\PaymentProviders;
 use Illuminate\Support\Facades\DB;
 
 /** Creates an order and reserves all of its keys, or nothing. */
@@ -17,7 +17,7 @@ class StartOrder
         private CloseOrder $closeOrder,
         private ContinueOrders $continueOrders,
         private PaymentSession $paymentSession,
-        private PaymentProvider $provider,
+        private PaymentProviders $providers,
     ) {}
 
     /** @throws CheckoutRefused */
@@ -120,7 +120,7 @@ class StartOrder
             'cart_hash' => $cart->hash(),
             'total_cents' => CartCheck::totalCents($lines),
             'reserved_until' => now()->addMinutes(config('ameba.reservation_minutes')),
-            'payment_provider' => $this->provider->name(),
+            'payment_provider' => $this->providers->current()->name(),
             'payment_session_expires_at' => now()->addMinutes(config('ameba.payment_session_minutes')),
         ]);
 

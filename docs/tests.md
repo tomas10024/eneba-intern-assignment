@@ -4,8 +4,8 @@ Decisions 137 to 140. Every kind of test runs locally and in the GitHub check on
 
 | Kind | Tool | Where | How many |
 |---|---|---|---|
-| Backend | PHPUnit on real Postgres (`ameba_test`) | `backend/tests` | 379 |
-| Frontend | Vitest with jsdom, a fake server that refuses unknown requests | `frontend/src/**/*.test.ts(x)` | 190 |
+| Backend | PHPUnit on real Postgres (`ameba_test`) | `backend/tests` | 410 |
+| Frontend | Vitest with jsdom, a fake server that refuses unknown requests | `frontend/src/**/*.test.ts(x)` | 194 |
 | Journeys in a browser | Playwright with Chromium | `frontend/e2e` | 3 journeys, the main one also at phone size |
 
 ## Run them
@@ -33,7 +33,7 @@ No minimum is enforced (decision 137). Every line that no test ran got a test, o
 | Side | Lines | Branches |
 |---|---|---|
 | Backend | 99.9 % | not measured by pcov |
-| Frontend | 100 % | 95.5 % |
+| Frontend | 100 % | 95.4 % |
 
 **Not tested, on purpose:**
 
@@ -41,7 +41,7 @@ No minimum is enforced (decision 137). Every line that no test ran got a test, o
 |---|---|
 | `TextNormalizer.php`, "the intl extension could not create the transliterator" | It happens only if PHP runs without a working intl extension, which the Docker image always installs. Testing it would mean breaking PHP itself |
 
-**Branches:** the frontend report lists 36 branches no test takes. They are the other side of a condition whose line runs, for example "Please wait…" on a button that answered too fast to see it. They are in the report, not handled one by one (B67).
+**Branches:** the frontend report lists 37 branches no test takes. They are the other side of a condition whose line runs, for example "Please wait…" on a button that answered too fast to see it. They are in the report, not handled one by one (B67).
 
 ## What measuring found
 
@@ -49,6 +49,7 @@ No minimum is enforced (decision 137). Every line that no test ran got a test, o
 - **A test passed without clicking.** "Try payment again" disappeared when the first payment check answered, so the click hit nothing. The test now waits for that check.
 - **A flaky store test.** After going to page 2, the Steam box could still show the previous page's state, so the click switched Steam off. The test now waits for the new state.
 - **Three methods nobody called** were removed instead of tested (B66).
+- **Stripe** (decision 146) is tested against a small fake Stripe that keeps its sessions in memory (`StripeTest`, B73): opening the page, the same session for a repeated call, signed messages, cancelling, a payment in the last second, refunds, Stripe being down, and refused live keys. No keys or network are needed. The browser journeys use the simulated provider, because the GitHub check has no Stripe account.
 - **Rare races** (another tab finishing the same checkout, keys taken between the check and the reservation, two requests closing one order, a payment recorded twice) are tested in one process: the test changes the database just before a chosen query runs (B65). The parallel tests run the same situations in real processes, but coverage cannot see inside them.
 
 ## Journeys
