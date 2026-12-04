@@ -11,7 +11,7 @@ Not affiliated with Eneba. No real payments. The plan is in [PLAN.md](PLAN.md), 
 |---|---|
 | `frontend/` | Vite, React, TypeScript, React Router, TanStack Query, Tailwind CSS |
 | `backend/` | Laravel 13 REST API, Sanctum cookie login, checkout |
-| `docker/` | Creates the test database on first start |
+| `docker/` | Creates the test databases on first start |
 | `compose.yaml` | Laravel and Postgres 17 for local work |
 | `render.yaml`, `frontend/vercel.json` | Deployment settings |
 
@@ -39,14 +39,15 @@ Postgres is on port 5434 (database, user and password: `ameba`, local only).
 ## Check it
 
 ```
-docker compose exec api php artisan test
+docker compose exec api php artisan test --coverage
 docker compose exec api vendor/bin/pint --test
 npm run lint --prefix frontend
-npm test --prefix frontend
+npm run coverage --prefix frontend
 npm run build --prefix frontend
+npm run e2e:local --prefix frontend
 ```
 
-Backend tests use real Postgres (`ameba_test`) and refuse to run on any other database.
+Backend tests use real Postgres (`ameba_test`) and refuse to run on any other database. `e2e:local` runs the browser journeys against a second Laravel with its own database (`ameba_e2e`). What is tested and what is not: [docs/tests.md](docs/tests.md).
 
 ## How a request travels
 

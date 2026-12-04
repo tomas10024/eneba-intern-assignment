@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { clearCart, getCart, setQuantity } from '../cart/cartStorage'
 import { awaitOrder, forgetCheckout, forgetIdempotencyKey, idempotencyKeyFor, isAwaited, settleOrder } from './checkoutStorage'
 import type { Order, OrderStatus } from './orders'
@@ -76,4 +76,25 @@ test('broken storage is ignored', () => {
   sessionStorage.setItem('ameba.checkout', 'null')
   expect(isAwaited('x')).toBe(false)
   expect(idempotencyKeyFor([])).toMatch(/^[0-9a-f-]{36}$/)
+})
+
+test('blocked storage keeps everything in memory while the page is open', () => {
+  vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+    throw new DOMException('blocked')
+  })
+  vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+    throw new DOMException('blocked')
+  })
+
+  const key = idempotencyKeyFor([{ offerId: 1, quantity: 1 }])
+  expect(idempotencyKeyFor([{ offerId: 1, quantity: 1 }])).toBe(key)
+  awaitOrder('a')
+  expect(isAwaited('a')).toBe(true)
+  forgetCheckout()
+  expect(isAwaited('a')).toBe(false)
+})
+
+test('unreadable storage counts as empty', () => {
+  localStorage.setItem('ameba.awaiting', '{broken')
+  expect(isAwaited('a')).toBe(false)
 })

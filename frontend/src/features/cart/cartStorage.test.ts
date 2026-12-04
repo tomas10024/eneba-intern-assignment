@@ -75,3 +75,14 @@ test('the cart works while the page is open even if storage is blocked', () => {
   clearCart()
   expect(getCart()).toEqual([])
 })
+
+test('a cart that cannot even be read from storage still works while the page is open', () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('blocked')
+  })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('blocked')
+  })
+  addToCart(2)
+  expect(getCart()).toEqual([{ offerId: 2, quantity: 1 }])
+})

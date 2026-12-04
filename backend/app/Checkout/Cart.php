@@ -27,11 +27,6 @@ readonly class Cart
         return array_keys($this->quantities);
     }
 
-    public function totalQuantity(): int
-    {
-        return array_sum($this->quantities);
-    }
-
     public function hash(): string
     {
         return hash('sha256', json_encode($this->quantities, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT));

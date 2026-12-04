@@ -44,3 +44,11 @@ test('validation messages reach the caller', async () => {
   expect(error).toBeInstanceOf(ApiError)
   expect(error).toMatchObject({ status: 422, fields: { email: ['Taken.'] } })
 })
+
+test('an answer that is not JSON is explained', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Proxy page</html>', { status: 200 })))
+
+  const error = await api('/home/layout').catch((reason: unknown) => reason)
+
+  expect(error).toMatchObject({ status: 200, message: 'The server sent an unexpected answer.' })
+})

@@ -33,6 +33,35 @@ services:
       db:
         condition: service_healthy
 
+  # Browser tests (decision 139). Its own database, emptied and seeded at every start, so a run never
+  # touches the development data. Started only with: docker compose --profile e2e up -d --wait e2e-api
+  e2e-api:
+    profiles: [e2e]
+    build:
+      context: ./backend
+      target: dev
+    environment:
+      SERVER_NAME: ":8001"
+      DB_DATABASE: ameba_e2e
+      APP_URL: http://localhost:4173
+      SANCTUM_STATEFUL_DOMAINS: localhost:4173,127.0.0.1:4173
+      # The development server keeps search results in the same folder, for another database.
+      SEARCH_CACHE_STORE: array
+    command: ["sh", "-c", "php artisan migrate:fresh --seed --force && exec frankenphp run --config /etc/frankenphp/Caddyfile"]
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - ./backend:/app
+      - vendor:/app/vendor
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://127.0.0.1:8001/api/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db-data:
   vendor:

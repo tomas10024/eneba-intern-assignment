@@ -159,3 +159,41 @@ test('an unknown product says it was not found', async () => {
 
   expect(await screen.findByRole('heading', { name: 'This product was not found' })).toBeInTheDocument()
 })
+
+test('"Gamers also viewed" shows 4 products, then "Load more"', async () => {
+  const card = (index: number) => ({
+    slug: `game-${index}`,
+    title: `Game ${index}`,
+    platform: 'Steam',
+    region: { name: 'Global', is_usable: true },
+    cover: { title: `Game ${index}`, color: '#112233', pattern: 'dots' },
+    offer: { id: index, seller: 'Anna', price_cents: 1000, old_price_cents: null },
+  })
+  server.answers['GET /products/elden-ring'] = () => Response.json(details({ also_viewed: [1, 2, 3, 4, 5, 6].map(card) }))
+  openPage('/products/elden-ring')
+
+  const section = (await screen.findByRole('heading', { name: 'Gamers also viewed' })).parentElement as HTMLElement
+  expect(within(section).getAllByRole('heading', { level: 3 })).toHaveLength(4)
+  await userEvent.click(within(section).getByRole('button', { name: 'Load more' }))
+  expect(within(section).getAllByRole('heading', { level: 3 })).toHaveLength(6)
+  expect(within(section).queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
+})
+
+test('the detail tabs switch with a click', async () => {
+  openPage('/products/elden-ring')
+
+  await userEvent.click(await screen.findByRole('tab', { name: 'Activation guide' }))
+  expect(within(screen.getByRole('tabpanel')).getByText('Type in the key.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('tab', { name: 'Description' }))
+  expect(within(screen.getByRole('tabpanel')).getByText('A broken kingdom.')).toBeInTheDocument()
+})
+
+test('failed offers can be tried again', async () => {
+  server.answers['GET /products/elden-ring/offers'] = () => problem(429, { message: 'Too Many Attempts.' })
+  openPage('/products/elden-ring')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Too Many Attempts')
+
+  server.answers['GET /products/elden-ring/offers'] = () => Response.json(offers())
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('region', { name: 'Featured offer' })).toBeInTheDocument()
+})

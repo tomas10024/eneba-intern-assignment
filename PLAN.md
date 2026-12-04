@@ -270,7 +270,7 @@ refund_pending -> refunded
 
 ## Tests
 
-Done: one test for every database rule, seed data, key encryption, text normalizing, login (sessions, request forgery, limits, return address, browser cache), and 1 to 9 below. Still to come: 10.
+Done: one test for every database rule, seed data, key encryption, text normalizing, login (sessions, request forgery, limits, return address, browser cache), and 1 to 10 below. Coverage reports on both sides, every untested line has a test or a reason: see [docs/tests.md](docs/tests.md).
 
 Real Postgres, not SQLite. Parallel tests use separate processes with their own connections, all released at the same moment.
 
@@ -283,7 +283,7 @@ Real Postgres, not SQLite. Parallel tests use separate processes with their own 
 7. Provider unreachable; crash before the session ID is saved; failed refund
 8. Another user's order and key
 9. Search query list (66 typed texts)
-10. One browser test: search, cart, sign in, pay, reveal
+10. Browser journeys with Playwright (decisions 138 to 140): search with a typo, cart, create an account, pay, reveal, order list, also at phone size; sign out and in; home page blocks and Recently viewed
 
 ## Build order
 
@@ -300,6 +300,7 @@ Real Postgres, not SQLite. Parallel tests use separate processes with their own 
 4. Homepage blocks (done)
 
 **Sunday (reserve)**
+0. Tests first: coverage reports and browser journeys (done)
 1. Visual polish, phone layout, error states
 2. README, chat log, final check of the public address
 3. Optional: Stripe test mode, then Redis

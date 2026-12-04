@@ -273,3 +273,41 @@ test('personal data on screen is loaded again for the next visitor', async () =>
   await screen.findByText('for guests')
   expect(screen.queryByText('mine')).not.toBeInTheDocument()
 })
+
+test('Enter while signing in sends nothing more', async () => {
+  let answer!: (response: Response) => void
+  answers['/api/login'] = () => new Promise((resolve) => (answer = resolve))
+  open('/login')
+  await signIn()
+  await userEvent.type(screen.getByLabelText('Password'), '{Enter}')
+  await act(async () => answer(Response.json({ email: 'buyer@example.com' })))
+
+  await heading('Ameba: game keys, DLC and gift cards')
+  expect(calls.filter((call) => call.path === '/api/login')).toHaveLength(1)
+})
+
+test('registering while the server cannot be reached marks no field', async () => {
+  answers['/api/register'] = () => Promise.reject(new TypeError('Failed to fetch'))
+  const user = userEvent.setup()
+  open('/register')
+  await user.type(await screen.findByLabelText('Email'), 'buyer@example.com')
+  await user.type(screen.getByLabelText('Password'), 'amoeba river 42')
+  await user.type(screen.getByLabelText('Repeat password'), 'amoeba river 42')
+  await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('server cannot be reached')
+  expect(screen.getByLabelText('Email')).not.toHaveAttribute('aria-invalid', 'true')
+})
+
+test('the sign out button waits for the answer', async () => {
+  let answer!: (response: Response) => void
+  answers['/api/user'] = buyer
+  answers['/api/logout'] = () => new Promise((resolve) => (answer = resolve))
+  open('/')
+  await screen.findByText('buyer@example.com')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+  expect(screen.getByRole('button', { name: 'Signing out…' })).toBeDisabled()
+  await act(async () => answer(new Response(null, { status: 204 })))
+  await screen.findByRole('link', { name: 'Sign in' })
+})

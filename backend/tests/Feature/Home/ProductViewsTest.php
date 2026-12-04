@@ -121,10 +121,11 @@ class ProductViewsTest extends CatalogueTestCase
         $this->assertSame([1, 3, 5], DB::table('product_views')->where('user_id', $user->id)
             ->orderByDesc('viewed_at')->pluck('product_id')->all());
 
-        // A later visit with only the session cookie knows the user.
+        // A later visit with only the session cookie knows the user. JSON test requests send cookies only when asked.
         $this->app['auth']->forgetGuards();
+        $this->app['session.store']->flush();
         $this->flushHeaders();
-        $this->withHeader('Referer', 'http://localhost:5173/')
+        $this->withHeader('Referer', 'http://localhost:5173/')->withCredentials()
             ->withCookie(config('session.cookie'), $response->getCookie(config('session.cookie'))->getValue())
             ->getJson('/api/home/recently-viewed')->assertJsonPath('items.*.slug', ['alpha-steam', 'beta-steam', 'card']);
     }

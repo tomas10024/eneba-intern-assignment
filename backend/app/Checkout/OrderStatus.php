@@ -27,19 +27,11 @@ enum OrderStatus: string
         }, true);
     }
 
-    /** Holds keys and the buyer can have only one such order (rule O2). */
-    public function isOpen(): bool
-    {
-        return $this === self::Pending || $this === self::Closing;
-    }
-
-    /** Something still has to happen, even if the buyer never returns. */
-    public function isUnfinished(): bool
-    {
-        return in_array($this, self::unfinished(), true);
-    }
-
-    /** @return list<self> */
+    /**
+     * Something still has to happen, even if the buyer never returns.
+     *
+     * @return list<self>
+     */
     public static function unfinished(): array
     {
         return [self::Pending, self::Closing, self::Paid, self::LatePayment, self::RefundPending];

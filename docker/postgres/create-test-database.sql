@@ -1,1 +1,2 @@
 CREATE DATABASE ameba_test;
+CREATE DATABASE ameba_e2e;

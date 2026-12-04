@@ -33,12 +33,12 @@ jobs:
         with:
           php-version: "8.4"
           extensions: pdo_pgsql, intl, pcntl, bcmath
-          coverage: none
+          coverage: pcov
       - run: cp .env.example .env
       - run: composer install --no-interaction --prefer-dist
       - run: php artisan key:generate
       - run: vendor/bin/pint --test
-      - run: php artisan test
+      - run: php artisan test --coverage
 
   frontend:
     runs-on: ubuntu-latest
@@ -54,5 +54,67 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      - run: npm run coverage
       - run: npm run build
+
+  # Journeys in a real browser (decisions 138 to 140): Postgres, Laravel and the built frontend with the seeded store.
+  browser:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ameba_e2e
+          POSTGRES_USER: ameba
+          POSTGRES_PASSWORD: ameba
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ameba -d ameba_e2e"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, intl, pcntl, bcmath
+          coverage: none
+      - name: Prepare Laravel with its own seeded database
+        working-directory: backend
+        run: |
+          cp .env.example .env
+          set_env() { sed -i "/^$1=/d" .env; echo "$1=$2" >> .env; }
+          set_env DB_HOST 127.0.0.1
+          set_env DB_DATABASE ameba_e2e
+          set_env APP_URL http://localhost:4173
+          set_env SANCTUM_STATEFUL_DOMAINS localhost:4173,127.0.0.1:4173
+          set_env SEARCH_CACHE_STORE array
+          set_env GAME_KEY_SECRET "base64:$(openssl rand -base64 32)"
+          set_env SIMULATED_PAYMENT_SECRET "base64:$(openssl rand -base64 32)"
+          composer install --no-interaction --prefer-dist
+          php artisan key:generate
+          php artisan migrate --seed --force
+      - name: Start Laravel
+        working-directory: backend
+        run: |
+          PHP_CLI_SERVER_WORKERS=4 php artisan serve --host=127.0.0.1 --port=8001 > ../laravel.log 2>&1 &
+          curl --retry 30 --retry-connrefused --retry-delay 1 -fs http://127.0.0.1:8001/api/health
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: npm ci
+      - working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - working-directory: frontend
+        run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+            laravel.log
+          retention-days: 7

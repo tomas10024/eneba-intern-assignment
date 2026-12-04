@@ -218,6 +218,17 @@ Decided on 4 December 2026, after looking at eneba.com.
 | 135 | Banners in a strip like Eneba: one large with the next ones peeking in, arrows and swipe, no automatic movement | Eneba's look, and nothing moves on its own | Turning every 5 seconds with a pause button, one banner at a time with dots |
 | 136 | A store sort "Biggest discount". "Show all" under Best deals opens the store with it | The link shows exactly the deals | An "On sale" filter, no "Show all" for deals |
 
+## Tests
+
+Decided on 4 December 2026. The owner: "tests first, they are the most important".
+
+| # | Decision | Why | Instead of |
+|---|---|---|---|
+| 137 | Coverage reports on both sides, without a minimum: pcov for the backend, Vitest's v8 coverage for the frontend. Every line no test runs gets a test, or a written reason why not | Shows exactly what is untested. A minimum percentage invites tests written for the number | A minimum the GitHub check enforces, no reports and a review by hand |
+| 138 | Browser tests with Playwright | Runs Chromium, Firefox and WebKit and phone sizes, waits on its own, and is fast in the GitHub check | Cypress, Laravel Dusk |
+| 139 | Browser tests run locally against Docker Compose and in the GitHub check on every push. The check starts Postgres, Laravel and the built frontend with a small seeded store | A broken journey is caught before it reaches the public site | Only locally, against the public site |
+| 140 | Journeys: the main journey (search with a typo, open the product, add to the cart, register, pay, reveal the key, see it in order history), short ones (sign out and back in, the home page blocks load), and the main journey again at phone size | Covers what a buyer does most, on both screen sizes. Pages and rules are already tested one by one | Only the main journey, every page |
+
 ## Documents
 
 | # | Decision | Why | Instead of |
@@ -292,6 +303,14 @@ Small choices made by AI during a build step. The project owner can change any o
 | B58 | On a phone, rows show their first 5 cards one under another; banners and shortcuts swipe | Eneba's phone layout (design reference) | 15 cards one under another |
 | B59 | Product card titles are a lower heading inside titled sections, also in "Gamers also viewed" | A correct outline for screen readers. Before, card titles had the same level as the section title | |
 | B60 | A migration replaced the home blocks of the public database. An empty database gets them from the seeders, both from the same list | The public store already had the old 6 blocks | Changing them by hand on Neon |
+| B61 | Browser tests use the normal seed: 300 products and 10,000 keys, ready in about 2 seconds | It is already small, and the journeys see the same store as a visitor | A second, smaller seed to keep up to date |
+| B62 | Locally, browser tests use their own Laravel in Docker (`e2e-api`, port 8001) and database (`ameba_e2e`), recreated and seeded at every run. In the GitHub check Laravel runs with `php artisan serve` | Runs never change development data, and limits such as 10 new accounts per hour per address start empty | The development database |
+| B63 | Browser tests run in Chromium only, at desktop size and at a Pixel 7 phone size | One browser download (about 125 MB); the layout differences that matter are between screen sizes | Also Firefox and WebKit |
+| B64 | Browser tests are never retried | A journey that fails once is a bug or a flaky test, both worth seeing | One retry in the GitHub check |
+| B65 | Rare races are tested in one process by changing the database just before a chosen query runs | Coverage cannot see inside the parallel tests' processes, and this makes each race happen every time | Only the parallel tests |
+| B66 | Three methods nobody called were removed: `Cart::totalQuantity`, `OrderStatus::isOpen` and `OrderStatus::isUnfinished` | Unused code is not worth a test | Tests for them |
+| B67 | Every untested line gets a test or a reason. Untested branches are shown in the report but not handled one by one | Lines are what decision 137 asked for. Most open branches are a short "Please wait…" state | A test for every branch |
+| B68 | Fixed three tests found while measuring: a session cookie that was never sent, a click on a button that had already gone, and a flaky wait in the store | Each could pass while the code was broken | |
 
 ## Not decided yet
 

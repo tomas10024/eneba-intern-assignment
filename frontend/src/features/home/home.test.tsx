@@ -146,3 +146,32 @@ test('opening a product records the view', async () => {
 
   await waitFor(() => expect(server.to('POST', '/products/hades/views')).toHaveLength(1))
 })
+
+test('the layout can be tried again after failing', async () => {
+  server.answers['GET /home/layout'] = () => problem(429, { message: 'Too Many Attempts.' })
+  openPage('/')
+  await screen.findByText('Too Many Attempts.')
+
+  server.answers['GET /home/layout'] = () => Response.json({ blocks: layout })
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('link', { name: 'Elden Ring Steam' })).toBeInTheDocument()
+})
+
+test('every product type and platform shortcut has an icon', async () => {
+  const shortcuts = ['type:game', 'type:dlc', 'type:gift_card', 'platform:xbox', 'platform:playstation', 'platform:nintendo', 'platform:gog']
+  server.answers['GET /home/shortcuts'] = items(shortcuts.map((key) => ({ key, name: key, link: '/store' })))
+  openPage('/')
+
+  for (const key of shortcuts) {
+    expect((await screen.findByRole('link', { name: key })).querySelector('svg')).not.toBeNull()
+  }
+})
+
+test('on a phone a row shows only its first 5 cards', async () => {
+  server.answers['GET /home/bestsellers'] = items([1, 2, 3, 4, 5, 6].map((index) => card(`game-${index}`, `Game ${index}`)))
+  openPage('/')
+
+  const sixth = (await screen.findByRole('link', { name: 'Game 6' })).closest('li')
+  expect(sixth).toHaveClass('max-sm:hidden')
+  expect(screen.getByRole('link', { name: 'Game 5' }).closest('li')).not.toHaveClass('max-sm:hidden')
+})

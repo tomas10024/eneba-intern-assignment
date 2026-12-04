@@ -11,3 +11,7 @@ test.each([null, '', 'https://example.com', '//example.com', '/\\example.com', '
     expect(internalPath(path)).toBe('/')
   },
 )
+
+test('an address the browser cannot read goes to the fallback', () => {
+  expect(internalPath('//[', '/orders')).toBe('/orders')
+})

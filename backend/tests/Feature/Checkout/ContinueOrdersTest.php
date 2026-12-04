@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Checkout;
 
+use App\Checkout\CheckPayment;
 use App\Checkout\ContinueOrders;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use RuntimeException;
 
 class ContinueOrdersTest extends CheckoutTestCase
 {
@@ -98,6 +101,36 @@ class ContinueOrdersTest extends CheckoutTestCase
         $this->travel(31)->seconds();
         $this->continue();
         $this->assertStatus('expired', $order);
+    }
+
+    public function test_an_unexpected_error_is_reported_and_the_next_order_still_continues(): void
+    {
+        Exceptions::fake();
+        $this->addKeys(1, 2);
+        $this->startedOrder();
+        $this->actingAs(User::factory()->create(), 'web');
+        $this->startedOrder();
+        $this->travel(11)->minutes();
+
+        $checks = 0;
+        $this->mock(CheckPayment::class)->shouldReceive('handle')->twice()
+            ->andReturnUsing(function () use (&$checks): never {
+                $checks++;
+                throw new RuntimeException("Broken order {$checks}");
+            });
+
+        $this->continue();
+        Exceptions::assertReported(fn (RuntimeException $error) => $error->getMessage() === 'Broken order 1');
+        Exceptions::assertReported(fn (RuntimeException $error) => $error->getMessage() === 'Broken order 2');
+    }
+
+    public function test_a_failure_after_the_answer_is_reported_and_the_visitor_never_sees_it(): void
+    {
+        Exceptions::fake();
+        $this->mock(ContinueOrders::class)->shouldReceive('few')->once()->andThrow(new RuntimeException('Database gone'));
+
+        $this->getJson('/api/products')->assertOk();
+        Exceptions::assertReported(RuntimeException::class);
     }
 
     private function continue(): void

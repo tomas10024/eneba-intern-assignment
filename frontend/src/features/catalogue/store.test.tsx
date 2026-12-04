@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
-import { fakeServer, openPage } from '../../test/fakeServer'
+import { fakeServer, openPage, problem } from '../../test/fakeServer'
 import { clearCart, getCart } from '../cart/cartStorage'
 import type { FilterGroup, ProductCardData } from './products'
 
@@ -142,7 +142,10 @@ test('pages are numbered, keep the filters, and a new filter starts at page 1', 
   expect(screen.getByText('1')).toHaveAttribute('aria-current', 'page')
 
   await router.navigate('/store?page=2')
-  await userEvent.click(await screen.findByRole('checkbox', { name: 'Steam, 3 products' }))
+  // The page before had Steam chosen: wait until its filters are gone, or the click would switch Steam off.
+  const steam = await screen.findByRole('checkbox', { name: 'Steam, 3 products' })
+  await waitFor(() => expect(steam).not.toBeChecked())
+  await userEvent.click(steam)
   await waitFor(() => expect(router.state.location.search).toBe('?platform=steam'))
 })
 
@@ -159,4 +162,66 @@ test('on a phone, "Sort and filter" opens a drawer that Escape closes', async ()
   await userEvent.keyboard('{Escape}')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(opener).toHaveFocus()
+})
+
+test('far pages get "Previous", the first and last page and gaps', async () => {
+  server.answers['GET /products?page=5'] = () => result({ total: 240, page: 5, last_page: 10 })
+  openPage('/store?page=5')
+
+  expect(await screen.findByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/store?page=4')
+  expect(screen.getByRole('link', { name: 'Page 1' })).toHaveAttribute('href', '/store')
+  expect(screen.getByRole('link', { name: 'Page 10' })).toHaveAttribute('href', '/store?page=10')
+  expect(screen.getAllByText('…')).toHaveLength(2)
+})
+
+test('a page number that makes no sense opens page 1', async () => {
+  openPage('/store?page=abc')
+  await screen.findByRole('link', { name: 'Game EUROPE' })
+  expect(server.to('GET', '/products')).toHaveLength(1)
+})
+
+test('a highest price can be set with a comma and removed again', async () => {
+  server.answers['GET /products?price_to=7.5'] = () => result()
+  server.answers['GET /filters?price_to=7.5'] = () => Response.json({ groups })
+  const { router } = openPage('/store')
+
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Maximum price' }), '7,5{Enter}')
+  await waitFor(() => expect(router.state.location.search).toBe('?price_to=7.5'))
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove filter: To €7.50' }))
+  await waitFor(() => expect(router.state.location.search).toBe(''))
+})
+
+test('addresses the store does not know are dropped on the next change', async () => {
+  answerEverything()
+  const { router } = openPage('/store?utm_source=mail')
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Steam, 3 products' }))
+  await waitFor(() => expect(router.state.location.search).toBe('?platform=steam'))
+})
+
+test('a filter group can be folded', async () => {
+  openPage('/store')
+  const title = await screen.findByRole('button', { name: 'Platforms' })
+  expect(title).toHaveAttribute('aria-expanded', 'true')
+
+  await userEvent.click(title)
+  expect(title).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('checkbox', { name: 'Steam, 3 products' })).not.toBeInTheDocument()
+})
+
+test('failed products can be tried again', async () => {
+  server.answers['GET /products'] = () => problem(429, { message: 'Too many searches.' })
+  openPage('/store')
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  server.answers['GET /products'] = () => result()
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('link', { name: 'Game EUROPE' })).toBeInTheDocument()
+})
+
+test('failed filters can be tried again', async () => {
+  server.answers['GET /filters'] = () => problem(429, { message: 'Too many searches.' })
+  openPage('/store')
+  expect(await screen.findByText('Too many searches.')).toBeInTheDocument()
+  server.answers['GET /filters'] = () => Response.json({ groups })
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('checkbox', { name: 'Steam, 3 products' })).toBeInTheDocument()
 })

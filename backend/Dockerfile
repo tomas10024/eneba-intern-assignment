@@ -9,6 +9,8 @@ WORKDIR /app
 # Local development: the source folder is mounted over /app by Docker Compose.
 FROM base AS dev
 ENV SERVER_NAME=:8000
+# Coverage reports for the tests (decision 137). Only in development, never in production.
+RUN install-php-extensions pcov
 COPY docker/dev-entrypoint.sh /usr/local/bin/dev-entrypoint
 RUN chmod +x /usr/local/bin/dev-entrypoint
 ENTRYPOINT ["dev-entrypoint"]

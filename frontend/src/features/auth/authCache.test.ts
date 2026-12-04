@@ -36,3 +36,13 @@ test('requests with the old session are aborted before signing in, so their cook
   await stopPersonalRequests(client)
   expect(aborted).toHaveBeenCalledOnce()
 })
+
+test('the same user again keeps their personal data', async () => {
+  const client = new QueryClient()
+  clients.push(client)
+  await setUser(client, buyer)
+  client.setQueryData(['me', 'orders'], ['order'])
+
+  await setUser(client, { ...buyer })
+  expect(client.getQueryData(['me', 'orders'])).toEqual(['order'])
+})

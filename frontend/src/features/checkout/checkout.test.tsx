@@ -312,3 +312,149 @@ test('the order list shows every order and its status', async () => {
   expect(await screen.findByText('Waiting for payment')).toBeInTheDocument()
   expect(screen.getByText('Refunded')).toBeInTheDocument()
 })
+
+test('an empty cart and an empty checkout both point to the store', async () => {
+  const { router } = openPage('/cart')
+  expect(await heading('Your cart is empty')).toBeInTheDocument()
+  await act(() => router.navigate('/checkout'))
+  expect(await heading('Your cart is empty')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Go to the store' })).toHaveAttribute('href', '/store')
+})
+
+test('the cart changes quantities and removes a game', async () => {
+  setQuantity(1, 2)
+  openPage('/cart')
+  await screen.findByText('Game EUROPE')
+
+  await userEvent.click(await button('More: Game EUROPE'))
+  expect(getCart()).toEqual([{ offerId: 1, quantity: 3 }])
+  await userEvent.click(screen.getByRole('button', { name: 'Less: Game EUROPE' }))
+  expect(getCart()).toEqual([{ offerId: 1, quantity: 2 }])
+
+  await userEvent.click(screen.getByRole('button', { name: 'Remove: Game EUROPE' }))
+  expect(getCart()).toEqual([])
+  expect(await heading('Your cart is empty')).toBeInTheDocument()
+})
+
+test('when fewer keys are left, the buyer can take what is left', async () => {
+  server.answers['POST /cart/validate'] = (call) => {
+    const quantity = (call.body!.items as { quantity: number }[])[0].quantity
+    return Response.json(cart([{ ...line, quantity, available: 2, status: quantity > 2 ? 'not_enough' : 'ok' }]))
+  }
+  setQuantity(1, 3)
+  openPage('/cart')
+  await screen.findByText(/Only 2 left/)
+
+  await userEvent.click(await button('Take 2'))
+  expect(getCart()).toEqual([{ offerId: 1, quantity: 2 }])
+  await screen.findByRole('link', { name: 'Proceed to checkout' })
+})
+
+test('a failed cart check can be tried again, in the cart and at checkout', async () => {
+  // A refusal is not retried on its own, so the button is the only way.
+  const refused = () => problem(429, { message: 'Too Many Attempts.' })
+  server.answers['POST /cart/validate'] = refused
+  setQuantity(1, 1)
+  const { router } = openPage('/cart')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Too Many Attempts')
+
+  server.answers['POST /cart/validate'] = () => Response.json(cart())
+  await userEvent.click(await button('Try again'))
+  await screen.findByRole('link', { name: 'Proceed to checkout' })
+
+  server.answers['POST /cart/validate'] = refused
+  await act(() => router.navigate('/checkout?again'))
+  await userEvent.click(await button('Try again'))
+  server.answers['POST /cart/validate'] = () => Response.json(cart())
+  await userEvent.click(await button('Try again'))
+  expect(await button('Continue')).toBeEnabled()
+})
+
+test('an order whose payment could not be opened can try again', async () => {
+  const withoutPayment = () => Response.json(order({ payment_session_id: null }))
+  server.answers['GET /orders/order-1'] = withoutPayment
+  server.answers['POST /orders/order-1/check-payment'] = withoutPayment
+  server.answers['POST /orders/order-1/open-payment'] = () => Response.json(order())
+  openPage('/orders/order-1')
+  // The check on opening the page must be done first, or its answer would hide the button mid-click.
+  await waitFor(() => expect(server.to('POST', '/orders/order-1/check-payment')).toHaveLength(1))
+
+  await userEvent.click(await button('Try payment again'))
+  expect(await screen.findByRole('link', { name: 'Continue payment' })).toHaveAttribute('href', '/pay/session-1')
+  expect(server.to('POST', '/orders/order-1/open-payment')).toHaveLength(1)
+})
+
+test('an order waiting for the provider can be checked again by hand after the automatic checks', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const closing = () => Response.json(order({ status: 'closing', seconds_left: 0 }))
+    server.answers['GET /orders/order-1'] = closing
+    server.answers['POST /orders/order-1/check-payment'] = closing
+    openPage('/orders/order-1')
+    await screen.findByText(/has not confirmed yet/)
+    await act(() => vi.advanceTimersByTimeAsync(80_000))
+    const checks = server.to('POST', '/orders/order-1/check-payment').length
+
+    await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
+    await waitFor(() => expect(server.to('POST', '/orders/order-1/check-payment')).toHaveLength(checks + 1))
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('"Return to order" after paying opens the order', async () => {
+  server.answers['POST /simulated-payments/session-1/complete'] = () => Response.json(payment({ status: 'complete' }))
+  const { router } = openPage('/pay/session-1')
+  await userEvent.click(await button('Pay, webhook later'))
+
+  await userEvent.click(await button('Return to order'))
+  await screen.findByText(/Waiting for payment/)
+  expect(router.state.location.pathname).toBe('/orders/order-1')
+  expect(router.state.location.state).toEqual({ returned: true })
+})
+
+test('a revealed key can be copied, and a refused copy says what to do', async () => {
+  server.answers['GET /orders/order-1'] = () => Response.json(fulfilled())
+  server.answers['POST /orders/order-1/keys/key-1/reveal'] = () => Response.json({ code: 'FAKE-1234' })
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  openPage('/orders/order-1')
+  await userEvent.click(await button('Reveal key'))
+  await screen.findByText('FAKE-1234')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Copy' }))
+  expect(writeText).toHaveBeenCalledWith('FAKE-1234')
+  expect(await button('Copied')).toBeInTheDocument()
+
+  writeText.mockRejectedValue(new Error('Not allowed'))
+  await userEvent.click(screen.getByRole('button', { name: 'Copied' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not copy')
+})
+
+test('a failed order list can be tried again', async () => {
+  server.answers['GET /orders?page=1'] = () => problem(429, { message: 'Too Many Attempts.' })
+  openPage('/orders')
+  await userEvent.click(await button('Try again'))
+  server.answers['GET /orders?page=1'] = () => Response.json({ orders: [order()], has_more: false })
+  await userEvent.click(await button('Try again'))
+  expect(await screen.findByText('Waiting for payment')).toBeInTheDocument()
+})
+
+test('the order list has pages, and a nonsense page number opens the first', async () => {
+  server.answers['GET /orders?page=1'] = () => Response.json({ orders: [order()], has_more: true })
+  server.answers['GET /orders?page=2'] = () => Response.json({ orders: [{ ...order(), id: 'order-2', status: 'refunded' }], has_more: false })
+  const { router } = openPage('/orders?page=nonsense')
+
+  await userEvent.click(await screen.findByRole('link', { name: 'Next' }))
+  expect(await screen.findByText('Refunded')).toBeInTheDocument()
+  expect(router.state.location.search).toBe('?page=2')
+  expect(screen.getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/orders?page=1')
+  expect(screen.queryByRole('link', { name: 'Next' })).not.toBeInTheDocument()
+})
+
+test('one page of orders shows no pager', async () => {
+  server.answers['GET /orders?page=1'] = () => Response.json({ orders: [order()], has_more: false })
+  openPage('/orders')
+  await screen.findByText('Waiting for payment')
+  expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument()
+})

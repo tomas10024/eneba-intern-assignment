@@ -1,10 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 import { fakeServer, openPage, problem } from '../../test/fakeServer'
 import { clearCart } from '../cart/cartStorage'
 import type { FilterGroup, ProductCardData } from '../catalogue/products'
-import type { Suggestions } from './useSuggestions'
+import { resultsLink, type Suggestions } from './useSuggestions'
 
 const card = (slug: string, title: string, price = 2732): ProductCardData => ({
   slug,
@@ -172,4 +172,41 @@ test('on a phone the search icon opens the box', async () => {
   await userEvent.click(opener)
   expect(opener).toHaveAttribute('aria-expanded', 'true')
   expect(box()).toHaveFocus()
+})
+
+test('while the answer is on its way the box says it is searching', async () => {
+  let answer!: (response: Response) => void
+  server.answers['GET /search/suggestions?q=elden'] = () => new Promise((resolve) => (answer = resolve))
+  openPage('/store')
+  await userEvent.type(box(), 'elden')
+
+  expect(await screen.findByText('Searching…')).toBeInTheDocument()
+  await waitFor(() => expect(server.to('GET', '/search/suggestions?q=elden')).toHaveLength(1))
+  await act(async () => answer(suggestions()))
+  expect(await screen.findByRole('link', { name: 'Show all 9 results' })).toBeInTheDocument()
+})
+
+test('failed popular products can be tried again', async () => {
+  server.answers['GET /products?q=zzz'] = () => result([])
+  server.answers['GET /filters?q=zzz'] = () => Response.json({ groups })
+  server.answers['GET /products'] = () => problem(429, { message: 'Too many searches.' })
+  openPage('/store?q=zzz')
+  await userEvent.click(await screen.findByRole('button', { name: 'Show popular products' }))
+
+  server.answers['GET /products'] = () => result([card('popular', 'Popular Game')])
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('region', { name: 'Popular products' })).toBeInTheDocument()
+})
+
+test('"Show all" without a text is the whole store', () => {
+  expect(resultsLink('   ')).toBe('/store')
+  expect(resultsLink(' elden ring ')).toBe('/store?q=elden+ring')
+})
+
+test('suggestions say when nothing was found', async () => {
+  server.answers['GET /search/suggestions?q=zzz'] = () => suggestions({ texts: [], products: [], total: 0 })
+  openPage('/store')
+  await userEvent.type(box(), 'zzz ')
+
+  expect(await screen.findByText("Nothing was found for 'zzz'")).toBeInTheDocument()
 })
