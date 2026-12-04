@@ -17,7 +17,7 @@ import {
   type DetailsTab,
 } from '../features/product/ProductSections'
 import { ApiError } from '../lib/api'
-import { EmptyPage } from './EmptyPage'
+import { NotFoundPage } from './NotFoundPage'
 
 /** Eneba's product page from top to bottom (decision 127, docs/design-reference.md). */
 export function ProductPage() {
@@ -28,7 +28,7 @@ export function ProductPage() {
   const [tab, setTab] = useState<DetailsTab>('description')
   usePageTitle(product.data?.title ?? 'Product')
 
-  if (product.error instanceof ApiError && product.error.status === 404) return <EmptyPage title="This product was not found" />
+  if (product.error instanceof ApiError && product.error.status === 404) return <NotFoundPage title="This product was not found" />
   if (product.error) return <ErrorBox error={product.error} onRetry={() => void product.refetch()} />
   if (!product.data) return <p role="status">Loading…</p>
 

@@ -27,6 +27,15 @@ export function StorePage() {
   const sorts = sortsFor(params)
   const chosen = chosenCount(params)
 
+  // One box for both, so a stopped server shows one message and one button (B69).
+  const productsFailed = Boolean(products.error) && !products.data
+  const filtersFailed = Boolean(filters.error) && !groups
+  const loadError = (productsFailed ? products.error : null) ?? (filtersFailed ? filters.error : null)
+  const retry = () => {
+    if (productsFailed) void products.refetch()
+    if (filtersFailed) void filters.refetch()
+  }
+
   const change = (next: URLSearchParams) => setParams(next)
   const panel = <FilterPanel groups={groups} params={params} onChange={change} />
 
@@ -41,7 +50,7 @@ export function StorePage() {
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className="flex items-center justify-between gap-4">
             <p role="status" className="font-semibold">
-              {products.data ? `Results found: ${products.data.total}` : 'Loading…'}
+              {products.data ? `Results found: ${products.data.total}` : productsFailed ? '' : 'Loading…'}
             </p>
             <label className="hidden items-center gap-2 text-sm font-semibold lg:flex">
               Sort by
@@ -65,8 +74,7 @@ export function StorePage() {
             <ChosenFilters groups={groups} params={params} onChange={change} />
           </div>
 
-          {products.error && !products.data && <ErrorBox error={products.error} onRetry={() => void products.refetch()} />}
-          {filters.error && !groups && <ErrorBox error={filters.error} onRetry={() => void filters.refetch()} />}
+          {loadError && <ErrorBox error={loadError} onRetry={retry} />}
 
           {products.data && (
             <div className={products.isPlaceholderData ? 'opacity-60' : ''}>

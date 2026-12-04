@@ -1,8 +1,8 @@
 import { CheckIcon } from '../../components/icons'
-import { formatPrice } from '../../lib/money'
+import { discountOf, formatPrice, hasDiscount } from '../../lib/money'
 import type { Offer } from '../catalogue/products'
 import { BuyButtons } from './BuyButtons'
-import { discountOf, ratingWord } from './offers'
+import { ratingWord } from './offers'
 
 const avatarColors = ['#e4572e', '#17bebb', '#76b041', '#a23b72', '#2e86ab', '#f18f01']
 
@@ -17,7 +17,6 @@ export function SellerAvatar({ name }: { name: string }) {
 
 /** One seller's offer: seller and rating on the left, price and buttons on the right. */
 export function OfferRow({ offer, label }: { offer: Offer; label?: 'featured' }) {
-  const discount = discountOf(offer)
 
   return (
     <li className="flex flex-col gap-4 bg-black/30 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -40,9 +39,9 @@ export function OfferRow({ offer, label }: { offer: Offer; label?: 'featured' })
       </div>
       <div className="flex items-center justify-between gap-5 sm:justify-end">
         <div className="flex flex-col items-end">
-          {offer.old_price_cents && (
+          {hasDiscount(offer) && (
             <span className="text-xs font-extrabold">
-              <s className="text-muted">{formatPrice(offer.old_price_cents)}</s> <span className="text-discount">-{discount}%</span>
+              <s className="text-muted">{formatPrice(offer.old_price_cents!)}</s> <span className="text-discount">-{discountOf(offer)}%</span>
             </span>
           )}
           <span className="text-xl/6 font-extrabold">{formatPrice(offer.price_cents)}</span>

@@ -4,7 +4,7 @@ import { AuthLayout } from '../features/auth/AuthLayout'
 import { RequireUser } from '../features/auth/RequireUser'
 import { CartPage } from '../pages/CartPage'
 import { CheckoutPage } from '../pages/CheckoutPage'
-import { EmptyPage } from '../pages/EmptyPage'
+import { NotFoundPage } from '../pages/NotFoundPage'
 import { HomePage } from '../pages/HomePage'
 import { OrderPage } from '../pages/OrderPage'
 import { OrdersPage } from '../pages/OrdersPage'
@@ -38,7 +38,7 @@ export const routes: RouteObject[] = [
           { path: 'pay/:session', element: <PayPage /> },
         ],
       },
-      { path: '*', element: <EmptyPage title="Page not found" /> },
+      { path: '*', element: <NotFoundPage title="Page not found" /> },
     ],
   },
 ]

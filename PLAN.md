@@ -301,9 +301,9 @@ Real Postgres, not SQLite. Parallel tests use separate processes with their own 
 
 **Sunday (reserve)**
 0. Tests first: coverage reports and browser journeys (done)
-1. Visual polish, phone layout, error states
+1. Visual polish, phone layout, error states (done, decision 141)
 2. README, chat log, final check of the public address
-3. Optional: Stripe test mode, then Redis
+3. Optional: Stripe test mode last (decision 142); no Redis (decision 143)
 
 **During evaluation:** ping the health endpoint every 10 minutes; show a "server is waking up" message as backup
 

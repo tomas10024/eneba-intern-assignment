@@ -225,3 +225,27 @@ test('failed filters can be tried again', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByRole('checkbox', { name: 'Steam, 3 products' })).toBeInTheDocument()
 })
+
+test('a stopped server shows one message, and "Try again" reloads products and filters', async () => {
+  server.answers['GET /products'] = () => problem(429, { message: 'Too many searches.' })
+  server.answers['GET /filters'] = () => problem(429, { message: 'Too many searches.' })
+  openPage('/store')
+  await waitFor(() => expect(server.to('GET', '/filters')).toHaveLength(1))
+  expect(await screen.findAllByRole('alert')).toHaveLength(1)
+  expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
+
+  server.answers['GET /products'] = () => result()
+  server.answers['GET /filters'] = () => Response.json({ groups })
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('link', { name: 'Game EUROPE' })).toBeInTheDocument()
+  expect(await screen.findByRole('checkbox', { name: 'Steam, 3 products' })).toBeInTheDocument()
+})
+
+test('a discount under 1% shows no old price', async () => {
+  server.answers['GET /products'] = () =>
+    Response.json({ products: [{ ...card('gift', 'Gift card', 4), offer: { id: 4, seller: 'Anna', price_cents: 1997, old_price_cents: 2000 } }], total: 1, page: 1, last_page: 1 })
+  openPage('/store')
+  await screen.findByRole('link', { name: 'Gift card' })
+  expect(screen.queryByText('-0%')).not.toBeInTheDocument()
+  expect(screen.queryByText('€20.00')).not.toBeInTheDocument()
+})

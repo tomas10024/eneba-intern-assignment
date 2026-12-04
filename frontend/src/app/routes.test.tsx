@@ -38,3 +38,10 @@ test('a signed-in user can open orders', async () => {
   open('/orders')
   expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument()
 })
+
+test('an unknown address says so and offers a way on', () => {
+  open('/no/such/page')
+  expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Go to the store' })).toHaveAttribute('href', '/store')
+  expect(screen.getByRole('link', { name: 'Go to the home page' })).toHaveAttribute('href', '/')
+})

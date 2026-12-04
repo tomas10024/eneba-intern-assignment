@@ -229,6 +229,18 @@ Decided on 4 December 2026. The owner: "tests first, they are the most important
 | 139 | Browser tests run locally against Docker Compose and in the GitHub check on every push. The check starts Postgres, Laravel and the built frontend with a small seeded store | A broken journey is caught before it reaches the public site | Only locally, against the public site |
 | 140 | Journeys: the main journey (search with a typo, open the product, add to the cart, register, pay, reveal the key, see it in order history), short ones (sign out and back in, the home page blocks load), and the main journey again at phone size | Covers what a buyer does most, on both screen sizes. Pages and rules are already tested one by one | Only the main journey, every page |
 
+## Sunday reserve
+
+Decided on 4 December 2026, after a walk through every page on desktop and phone, also with the server stopped.
+
+| # | Decision | Why | Instead of |
+|---|---|---|---|
+| 141 | Three polish fixes: not-found pages say what happened and link to the store and home page; an old price is shown only with a discount of at least 1%, never "-0%"; the store shows one error box for products and filters | Each was a dead end or looked broken | Also a fixed price and "Buy now" bar at the bottom of the phone product page, like Eneba |
+| 142 | Stripe test mode is kept for last, and decided then | Everything else is finished first | Now, or never |
+| 143 | No Redis. The cache and limits stay in the database and files | Nothing new to run or pay for, and fast enough for this traffic | Redis on Render and in Docker Compose |
+| 144 | The chat log holds every message from the owner and from the AI in full, and each tool call as one line. Tool outputs are left out | The whole conversation at a readable size | Messages only, everything with outputs (tens of MB) |
+| 145 | Removed from the chat log: the owner's email, the Windows user name in paths, and pictures (marked "[image]"). Secrets are removed and a scan checks for them | Personal data does not belong in a public repository | |
+
 ## Documents
 
 | # | Decision | Why | Instead of |
@@ -311,6 +323,10 @@ Small choices made by AI during a build step. The project owner can change any o
 | B66 | Three methods nobody called were removed: `Cart::totalQuantity`, `OrderStatus::isOpen` and `OrderStatus::isUnfinished` | Unused code is not worth a test | Tests for them |
 | B67 | Every untested line gets a test or a reason. Untested branches are shown in the report but not handled one by one | Lines are what decision 137 asked for. Most open branches are a short "Please wait…" state | A test for every branch |
 | B68 | Fixed three tests found while measuring: a session cookie that was never sent, a click on a button that had already gone, and a flaky wait in the store | Each could pass while the code was broken | |
+| B69 | The store's one error box tries again only what failed, and the results line stays empty instead of "Loading…" | A stopped server showed two equal boxes and a "Loading…" that never ended | |
+| B70 | Not-found pages: "The link may be old, or the address may have a typo.", then "Go to the store" as the main button and "Go to the home page" | The store is where most visitors want to go | Only the home page |
+| B71 | The chat log is made by `scripts/chat_log.py` from the saved transcript. The email and user name to remove are given when it runs, so the script holds no personal data. Answers to multiple-choice questions show only the chosen options | It can be run again at the very end, and anyone can see how the log was made | Converting by hand |
+| B72 | The "RPG" rename (B41) moved into its own migration, `2026_12_04_000003_rename_role_playing_to_rpg`, and out of `2026_12_04_000001`. Found in the final check of the public address: "rpg" found 0 products there and 87 locally | The rename had been added to a migration the public database had already run, so it never ran there. A migration that has run is never edited again; a change goes into a new one. The old one now matches what the public database ran. Only this migration was edited after it ran | Leaving the old migration as it was too (then a new database renames twice) |
 
 ## Not decided yet
 

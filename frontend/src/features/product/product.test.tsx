@@ -158,6 +158,7 @@ test('an unknown product says it was not found', async () => {
   openPage('/products/nope')
 
   expect(await screen.findByRole('heading', { name: 'This product was not found' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Go to the store' })).toHaveAttribute('href', '/store')
 })
 
 test('"Gamers also viewed" shows 4 products, then "Load more"', async () => {

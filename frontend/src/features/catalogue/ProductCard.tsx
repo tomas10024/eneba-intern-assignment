@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { mainButton } from '../../components/buttons'
-import { formatPrice } from '../../lib/money'
+import { discountOf, formatPrice, hasDiscount } from '../../lib/money'
 import { addToCart } from '../cart/cartStorage'
 import { Cover } from './Cover'
 import type { ProductCardData } from './products'
@@ -10,7 +10,6 @@ import { RegionName } from './RegionName'
 /** @param Heading h3 when the card sits in a section with its own h2 title. */
 export function ProductCard({ product, Heading = 'h2' }: { product: ProductCardData; Heading?: 'h2' | 'h3' }) {
   const { offer } = product
-  const discount = offer.old_price_cents ? Math.round((1 - offer.price_cents / offer.old_price_cents) * 100) : 0
 
   return (
     <article className="flex gap-4 border border-mint bg-card max-sm:p-3 sm:flex-col">
@@ -26,10 +25,10 @@ export function ProductCard({ product, Heading = 'h2' }: { product: ProductCardD
         <RegionName region={product.region} />
         <p className="mt-auto pt-2 text-xs font-extrabold">
           From{' '}
-          {offer.old_price_cents && (
+          {hasDiscount(offer) && (
             <>
-              <s className="text-muted">{formatPrice(offer.old_price_cents)}</s>{' '}
-              <span className="text-discount">-{discount}%</span>
+              <s className="text-muted">{formatPrice(offer.old_price_cents!)}</s>{' '}
+              <span className="text-discount">-{discountOf(offer)}%</span>
             </>
           )}
         </p>

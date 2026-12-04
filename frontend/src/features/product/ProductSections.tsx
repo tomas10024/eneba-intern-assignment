@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Drawer } from '../../components/Drawer'
 import { GlobeIcon, KeyIcon, MonitorIcon, RefundIcon } from '../../components/icons'
-import { formatPrice } from '../../lib/money'
+import { discountOf, formatPrice, hasDiscount } from '../../lib/money'
 import type { ProductDetails, ProductOffers } from '../catalogue/products'
 import { ProductCard } from '../catalogue/ProductCard'
 import { BuyButtons } from './BuyButtons'
 import { OfferRow } from './OfferRow'
-import { discountOf, moreOffers } from './offers'
+import { moreOffers } from './offers'
 
 const TYPE_NAMES = { game: 'Games', dlc: 'DLC', gift_card: 'Gift cards' } as const
 
@@ -60,9 +60,9 @@ export function OfferBox({ offers }: { offers: ProductOffers | undefined }) {
     <section aria-label="Featured offer" className="flex flex-col gap-3 bg-panel p-5">
       <span className="text-label font-extrabold tracking-wide uppercase">Featured offer</span>
       <div>
-        {featured.old_price_cents && (
+        {hasDiscount(featured) && (
           <p className="text-xs font-extrabold">
-            <s className="text-soft">{formatPrice(featured.old_price_cents)}</s> <span className="text-discount">-{discountOf(featured)}%</span>
+            <s className="text-soft">{formatPrice(featured.old_price_cents!)}</s> <span className="text-discount">-{discountOf(featured)}%</span>
           </p>
         )}
         <p className="text-offer-price/7 font-extrabold">{formatPrice(featured.price_cents)}</p>

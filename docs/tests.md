@@ -4,8 +4,8 @@ Decisions 137 to 140. Every kind of test runs locally and in the GitHub check on
 
 | Kind | Tool | Where | How many |
 |---|---|---|---|
-| Backend | PHPUnit on real Postgres (`ameba_test`) | `backend/tests` | 378 |
-| Frontend | Vitest with jsdom, a fake server that refuses unknown requests | `frontend/src/**/*.test.ts(x)` | 183 |
+| Backend | PHPUnit on real Postgres (`ameba_test`) | `backend/tests` | 379 |
+| Frontend | Vitest with jsdom, a fake server that refuses unknown requests | `frontend/src/**/*.test.ts(x)` | 190 |
 | Journeys in a browser | Playwright with Chromium | `frontend/e2e` | 3 journeys, the main one also at phone size |
 
 ## Run them
@@ -33,7 +33,7 @@ No minimum is enforced (decision 137). Every line that no test ran got a test, o
 | Side | Lines | Branches |
 |---|---|---|
 | Backend | 99.9 % | not measured by pcov |
-| Frontend | 100 % | 95.3 % |
+| Frontend | 100 % | 95.5 % |
 
 **Not tested, on purpose:**
 
@@ -41,7 +41,7 @@ No minimum is enforced (decision 137). Every line that no test ran got a test, o
 |---|---|
 | `TextNormalizer.php`, "the intl extension could not create the transliterator" | It happens only if PHP runs without a working intl extension, which the Docker image always installs. Testing it would mean breaking PHP itself |
 
-**Branches:** the frontend report lists 38 branches no test takes. They are the other side of a condition whose line runs, for example "Please wait…" on a button that answered too fast to see it. They are in the report, not handled one by one (B67).
+**Branches:** the frontend report lists 36 branches no test takes. They are the other side of a condition whose line runs, for example "Please wait…" on a button that answered too fast to see it. They are in the report, not handled one by one (B67).
 
 ## What measuring found
 

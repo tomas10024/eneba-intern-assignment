@@ -3,7 +3,19 @@
 A study project: the buyer side of a digital game key marketplace in Eneba's style.
 Not affiliated with Eneba. No real payments. The plan is in [PLAN.md](PLAN.md), the reasons in [docs/decisions.md](docs/decisions.md), the tables in [docs/database.md](docs/database.md).
 
-**Status:** database, seed data, login, checkout with key delivery, the store page with filters, counts, sorting and pages, the product page, search with typos, suggestions and limits, and the homepage with recently viewed and recommended products.
+## Try it
+
+**https://eneba-intern-assignment-seven.vercel.app**
+
+1. Search for a game, even with a typo ("eldn ring"), or browse the store.
+2. Open a product, press **Buy now**, then **Proceed to checkout**.
+3. Create an account with any made-up email. No email is ever sent.
+4. On the simulated payment page press **Pay**. No card is asked for and no money moves. The other buttons show what can go wrong: a declined card, a webhook that comes late or twice.
+5. On the order page press **Reveal key**. The key is fake.
+
+The server sleeps on the free plan. If it was not used for 15 minutes, the first request takes about a minute and the page says "The server is waking up".
+
+**Status:** everything in the plan is built: login, store with filters, counts, sorting and pages, product page with several sellers, search with typos, suggestions and limits, homepage blocks with recently viewed and recommended products, checkout with reserved keys, simulated payment, delivery and refunds, order history. Tests: [docs/tests.md](docs/tests.md).
 
 ## Parts
 
@@ -12,6 +24,7 @@ Not affiliated with Eneba. No real payments. The plan is in [PLAN.md](PLAN.md), 
 | `frontend/` | Vite, React, TypeScript, React Router, TanStack Query, Tailwind CSS |
 | `backend/` | Laravel 13 REST API, Sanctum cookie login, checkout |
 | `docker/` | Creates the test databases on first start |
+| `scripts/chat_log.py` | Makes `docs/ai-chat-log.md` from the saved AI transcript |
 | `compose.yaml` | Laravel and Postgres 17 for local work |
 | `render.yaml`, `frontend/vercel.json` | Deployment settings |
 
@@ -66,11 +79,27 @@ Backend tests use real Postgres (`ameba_test`) and refuse to run on any other da
 
 The code is in `backend/app/Checkout` (one class per action) and `backend/app/Payments`.
 
-To see a purchase: register with any made-up email, add a product, continue, press a button on the payment page.
+## Scope
 
-## Deployment values
+Two parts are deep, the rest is normal or simple, because two days allow one or two things done really well (decision 1 and [PLAN.md](PLAN.md#scope)):
 
-Not deployed yet. Step by step: [docs/deployment.md](docs/deployment.md). Set these in the hosting dashboards, never in the repository.
+- **Deep: checkout.** No key is ever sold twice, a repeated click makes one order, a payment that arrives late or twice is handled, a paid order that cannot be delivered is refunded. Proven with parallel tests in real processes.
+- **Deep: search.** Typos, short names, prefixes and suggestions, checked against 66 texts people type.
+- **Normal:** store, product page, homepage blocks, login, order history.
+- **Simple or left out:** sellers, offers and keys are seed data, no seller dashboard or admin, no reviews or wishlist, euro only, no email.
+
+## Known limits
+
+- **Payments are simulated.** There is no real payment provider, so no real card page.
+- **The server sleeps** on Render's free plan, so the first request after 15 minutes takes about a minute.
+- **No email:** no password reset and no email check. A forgotten password cannot be recovered (the sign-up page says so).
+- **One country:** the buyer is always in Lithuania, so "works in your country" means Lithuania (decision 48).
+- **Made-up data:** games are real titles, but sellers, prices, keys, system requirements and languages are invented (decision 127). Covers are generated patterns, not game art (decision 16).
+- **Browser tests** run in Chromium only, at desktop and phone size (B63).
+
+## Deployment
+
+Frontend on Vercel (https://eneba-intern-assignment-seven.vercel.app), Laravel on Render (`ameba-api.onrender.com`, Frankfurt), Postgres on Neon (Frankfurt). Every push to `main` deploys both. Step by step: [docs/deployment.md](docs/deployment.md). Set these in the hosting dashboards, never in the repository.
 
 | Where | Value |
 |---|---|

@@ -369,6 +369,7 @@ CREATE INDEX ON product_views (guest_id, viewed_at DESC);
 
 - **Product page details** (decision 127) were added on 4 December by the migration `add_product_page_details`, after the public store was filled. That migration also fills them for existing rows, with the same class the seeders use (`ProductDetails`).
 - **Home page blocks** (decision 133) were changed on 4 December by the migration `change_home_page_blocks`: new types, one row per type and a "Show all" address. It replaced the 6 old rows of the public database with the same list the seeders use.
+- **The genre "RPG"** (B41) was renamed from "Role-playing" by the migration `rename_role_playing_to_rpg`, also in the search text. It had first been put into `add_product_page_details` after the public database had run it, so it never ran there (B72).
 - **One visitor signs in:** their guest views move to the user. If both exist for a product, keep the newer time.
 - **Views per visitor:** only the newest 20 are kept (B53).
 - **Changing `GAME_KEY_SECRET` later:** sold keys would have to be encrypted again, which the K6 trigger refuses. It must be switched off for that one migration.
