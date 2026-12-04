@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { secondButton } from '../components/buttons'
 import { Drawer } from '../components/Drawer'
 import { ErrorBox } from '../components/ErrorBox'
 import { FilterIcon } from '../components/icons'
@@ -8,19 +9,22 @@ import { usePageTitle } from '../components/usePageTitle'
 import { ChosenFilters } from '../features/catalogue/ChosenFilters'
 import { FilterPanel } from '../features/catalogue/FilterPanel'
 import { ProductCard } from '../features/catalogue/ProductCard'
-import { chosenCount, clean, setValue, SORTS } from '../features/catalogue/storeQuery'
+import { chosenCount, clean, searchText, setValue, sortOf, sortsFor } from '../features/catalogue/storeQuery'
 import { useFilters, useStoreProducts } from '../features/catalogue/useProducts'
 
 export function StorePage() {
-  usePageTitle('Store')
   const [params, setParams] = useSearchParams()
+  const text = searchText(params)
+  const heading = text ? `Results for '${text}'` : 'Store'
+  usePageTitle(heading)
   const [isDrawerOpen, setDrawerOpen] = useState(false)
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
   const products = useStoreProducts(clean(params))
   const filters = useFilters(clean(params, { withSortAndPage: false }))
   const groups = filters.data?.groups
-  const sort = params.get('sort') ?? 'popular'
+  const sort = sortOf(params)
+  const sorts = sortsFor(params)
   const chosen = chosenCount(params)
 
   const change = (next: URLSearchParams) => setParams(next)
@@ -28,7 +32,7 @@ export function StorePage() {
 
   return (
     <>
-      <h1 className="mb-6 text-2xl font-extrabold md:text-title">Store</h1>
+      <h1 className="mb-6 text-2xl font-extrabold break-words md:text-title">{heading}</h1>
       <div className="flex gap-5">
         <aside aria-label="Filters" className="hidden w-55 shrink-0 lg:block">
           {panel}
@@ -43,7 +47,7 @@ export function StorePage() {
               Sort by
               <select value={sort} onChange={(event) => change(setValue(params, 'sort', event.target.value))}
                 className="h-10 cursor-pointer bg-card px-3 font-extrabold">
-                {SORTS.map((one) => (
+                {sorts.map((one) => (
                   <option key={one.value} value={one.value}>
                     {one.name}
                   </option>
@@ -66,7 +70,8 @@ export function StorePage() {
 
           {products.data && (
             <div className={products.isPlaceholderData ? 'opacity-60' : ''}>
-              {products.data.products.length === 0 && <p className="py-10 text-center font-semibold">Nothing was found. Try fewer filters.</p>}
+              {products.data.products.length === 0 &&
+                (text ? <NothingFound key={text} text={text} /> : <p className="py-10 text-center font-semibold">Nothing was found. Try fewer filters.</p>)}
               <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:gap-5 xl:grid-cols-4">
                 {products.data.products.map((product) => (
                   <ProductCard key={product.slug} product={product} />
@@ -82,7 +87,7 @@ export function StorePage() {
         <fieldset className="border-b border-white/15 pb-4">
           <legend className="mb-3 font-extrabold">Sort by</legend>
           <div className="flex flex-col gap-2.5">
-            {SORTS.map((one) => (
+            {sorts.map((one) => (
               <label key={one.value} className="flex cursor-pointer items-center gap-2.5 text-sm">
                 <input type="radio" name="sort" value={one.value} checked={sort === one.value}
                   onChange={() => change(setValue(params, 'sort', one.value))} className="size-4 accent-action" />
@@ -96,3 +101,35 @@ export function StorePage() {
     </>
   )
 }
+
+/** The popular products are loaded only when asked for (decision 130). */
+function NothingFound({ text }: { text: string }) {
+  const [isAsked, setAsked] = useState(false)
+  const popular = useStoreProducts('', { enabled: isAsked })
+
+  return (
+    <div className="flex flex-col items-center gap-4 py-10">
+      <p className="text-center font-semibold break-words">Nothing was found for '{text}'</p>
+      {!isAsked && (
+        <button type="button" className={secondButton} onClick={() => setAsked(true)}>
+          Show popular products
+        </button>
+      )}
+      {popular.error && <ErrorBox error={popular.error} onRetry={() => void popular.refetch()} />}
+      {popular.data && (
+        <section aria-labelledby="popular-heading" className="w-full pt-4">
+          <h2 id="popular-heading" className="mb-4 text-xl font-extrabold">
+            Popular products
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:gap-5 xl:grid-cols-4">
+            {popular.data.products.slice(0, POPULAR_COUNT).map((product) => (
+              <ProductCard key={product.slug} product={product} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
+
+const POPULAR_COUNT = 8

@@ -2,6 +2,7 @@
 
 namespace App\Catalogue;
 
+use App\Search\ProductSearch;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -12,7 +13,10 @@ class Store
 
     private const array TYPE_NAMES = ['game' => 'Game', 'dlc' => 'DLC', 'gift_card' => 'Gift card'];
 
-    public function __construct(private Offers $offers) {}
+    /** @var array<string, string> found product IDs by search text, as a Postgres array */
+    private array $found = [];
+
+    public function __construct(private Offers $offers, private ProductSearch $search) {}
 
     /** @return array{products: list<array<string, mixed>>, total: int, page: int, last_page: int} */
     public function page(StoreQuery $query): array
@@ -20,7 +24,7 @@ class Store
         $products = $this->filtered($query);
         $total = (clone $products)->count();
 
-        $rows = $this->sorted($products, $query->sort)
+        $rows = $this->sorted($products, $query)
             ->offset(($query->page - 1) * self::PER_PAGE)->limit(self::PER_PAGE)
             ->get();
 
@@ -63,6 +67,11 @@ class Store
     {
         $products = $this->offers->cheapestPerProduct();
 
+        // The search text is not a filter group: the counts of every group follow it.
+        if ($query->text !== '') {
+            $products->whereRaw('cheapest.product_id = any(?::bigint[])', [$this->found($query->text)]);
+        }
+
         foreach (['platform' => 'platform_slug', 'region' => 'region_slug', 'type' => 'type'] as $group => $column) {
             if ($group !== $except && $query->chosenIn($group) !== []) {
                 $products->whereIn("cheapest.{$column}", $query->chosenIn($group));
@@ -87,9 +96,13 @@ class Store
         return $products;
     }
 
-    public function sorted(Builder $products, string $sort): Builder
+    public function sorted(Builder $products, StoreQuery $query): Builder
     {
-        [$column, $direction] = match ($sort) {
+        if ($query->sort === 'relevance') {
+            return $products->orderByRaw('array_position(?::bigint[], cheapest.product_id)', [$this->found($query->text)]);
+        }
+
+        [$column, $direction] = match ($query->sort) {
             'price_asc' => ['price_cents', 'asc'],
             'price_desc' => ['price_cents', 'desc'],
             'newest' => ['released_on', 'desc'],
@@ -101,6 +114,12 @@ class Store
 
         // The product ID keeps the order the same between pages when the first column is equal.
         return $products->orderBy("cheapest.{$column}", $direction)->orderBy('cheapest.product_id');
+    }
+
+    /** IDs of the products found for a text, best first, as a Postgres array like `{4,1,9}`. */
+    private function found(string $text): string
+    {
+        return $this->found[$text] ??= ProductSearch::idArray($this->search->matches($this->search->normalize($text)));
     }
 
     /** @param array<string, string> $names name by option */

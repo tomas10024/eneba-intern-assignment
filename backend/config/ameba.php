@@ -14,4 +14,7 @@ return [
     'max_per_offer' => 5,
     'max_per_order' => 10,
 
+    // Decision 132: search results are kept in files on the server, not in Postgres.
+    'search_cache_store' => env('SEARCH_CACHE_STORE', 'file'),
+
 ];

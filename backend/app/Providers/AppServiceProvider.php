@@ -32,5 +32,16 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('reveal', fn (Request $request) => Limit::perMinute(30)->by($request->user()->id));
         RateLimiter::for('simulated-payment', fn (Request $request) => Limit::perMinute(20)->by($request->user()->id));
         RateLimiter::for('cart', fn (Request $request) => Limit::perMinute(60)->by(VisitorAddress::of($request)));
+
+        // Search (decision 132): fast typing fits the short limit, a script does not fit the long one.
+        // Suggestions and full results are counted apart. Browsing the store without a text is not counted.
+        $tooMany = fn (Request $request, array $headers) => response()->json(
+            ['message' => 'Too many searches. Please wait a few seconds and try again.'], 429, $headers);
+        $search = fn (Request $request) => [
+            Limit::perSecond(30, 10)->by('short:'.VisitorAddress::of($request))->response($tooMany),
+            Limit::perMinutes(10, 300)->by('long:'.VisitorAddress::of($request))->response($tooMany),
+        ];
+        RateLimiter::for('suggestions', $search);
+        RateLimiter::for('search', fn (Request $request) => filled($request->query('q')) ? $search($request) : Limit::none());
     }
 }

@@ -28,6 +28,10 @@ return new class extends Migration
                 ADD COLUMN works_on          text[] NOT NULL DEFAULT '{}',
                 ADD COLUMN activation_steps  text[] NOT NULL DEFAULT '{}',
                 ADD COLUMN notice            text NULL;
+
+            -- Eneba's genre name. Search finds "rpg" too (decision B41).
+            UPDATE genres SET name = 'RPG' WHERE slug = 'rpg';
+            UPDATE products SET search_text = replace(search_text, 'role playing', 'rpg') WHERE search_text LIKE '%role playing%';
             SQL);
 
         // The public store already has games and sellers. An empty database gets them from the seeders.
@@ -37,6 +41,8 @@ return new class extends Migration
     public function down(): void
     {
         DB::unprepared(<<<'SQL'
+            UPDATE genres SET name = 'Role-playing' WHERE slug = 'rpg';
+            UPDATE products SET search_text = replace(search_text, 'rpg', 'role playing') WHERE search_text LIKE '%rpg%';
             ALTER TABLE platforms DROP COLUMN works_on, DROP COLUMN activation_steps, DROP COLUMN notice;
             ALTER TABLE games DROP CONSTRAINT rating_has_count, DROP COLUMN publisher, DROP COLUMN languages,
                 DROP COLUMN system_requirements, DROP COLUMN rating, DROP COLUMN rating_count;

@@ -195,6 +195,18 @@ Decided on 4 December 2026. The owner took the first option for each.
 | 126 | Offers as on Eneba: the featured offer is the cheapest one of a verified seller ("Verified by Ameba"), the second recommended one is from the best rated seller, then "N other offers" cheapest first, 3 shown and "Load more offers". Seller ratings go from 0 to 10 with two decimals, like "9.87 Superb". The card keeps the cheapest price | The same logic and look as Eneba. "Verified" is invented seed data | Ratings 0 to 5 shown as stars, cheapest offer first without recommended ones (Q4) |
 | 127 | The product page has every part of Eneba's page, in its order. Missing details (system requirements, languages, publisher, game rating) are invented in the seed data and do not have to be correct | As close to Eneba's look as possible. Wishlist, reviews, Trustpilot and cashback stay out (decision 2) | Only the parts our data could fill, the same without "Gamers also viewed" (Q5) |
 
+## Search page
+
+Decided on 4 December 2026.
+
+| # | Decision | Why | Instead of |
+|---|---|---|---|
+| 128 | Suggestions as on Eneba: a dark layer with up to 5 text suggestions (game titles, so typos come back corrected), then up to **6** products with cover, title and price, then "Show all N results". Sent 250 ms after typing stops, older requests cancelled | Eneba's look. The owner chose 6 products instead of 4 | Only products, no suggestions |
+| 129 | A "Relevance" sort, the default while there is search text. The other seven stay | The best match first, not the most popular weak match | Most popular |
+| 130 | Nothing found: "Nothing was found for 'x'" and a button that shows the most popular products | The visitor has a way on, and the extra query runs only when asked | Popular products at once, only the message |
+| 131 | Suggestions start at 2 letters. On a phone an icon opens the search box. The results page says "Results for 'x'" and the box keeps the text. The box is in the header on every page | Eneba's behaviour | |
+| 132 | Search limits and caching in layers. Browser: suggestions and results are kept for 5 minutes. Server: the matching products of each search text are kept for 10 minutes in files on the server, not in Postgres; prices and stock are still read live. Limit per address, suggestions and results counted apart: 30 per 10 seconds and 300 per 10 minutes. When the suggestion limit is hit, the box says "Press Enter to see results" | 60 a minute was too easy to hit, above all for several people behind one address. Two built-in windows behave almost like a sliding window. A server cache does not stop a script with new texts, the limit does | A true sliding window of our own (120 a minute), one limit of 300 a minute (Q6) |
+
 ## Documents
 
 | # | Decision | Why | Instead of |
@@ -248,7 +260,17 @@ Small choices made by AI during a build step. The project owner can change any o
 | B37 | Without a verified seller in stock, the cheapest offer is featured. Equal ratings go to more reviews, then the cheaper offer | The box at the top always has an offer when one can be bought | Empty box |
 | B38 | "Gamers also viewed" shows popular products of other games with a shared genre, gift cards show other gift cards | Real view history comes with the home page | Empty until then |
 | B39 | The fourth fact says "Refund if not delivered", not Eneba's "Instant refunds" | We refund only when a key cannot be delivered (scope 5), so Eneba's promise would be untrue | Copying it |
+| B40 | Search score: whole title 1000, whole alias 900, title or alias starts with the text 300, every word in the product's search text 200 (plus up to 100 for a closer match), a typo or the title inside a longer text up to 150, how much of the title the text covers up to 100. Typos count from 3 letters at similarity 0.5 | Tuned against a list of 66 typed texts (`TypedTextsTest`): "elden" puts Elden Ring above its DLC, "elden ring steam" puts the Steam key first, "cyberpnk" and "hollow knigth" find the game | Postgres' own ranking only |
+| B41 | The genre "Role-playing" is called "RPG", also in the search text | Eneba's name, and people type "rpg" | Adding "rpg" as an alias of every game |
+| B42 | Text suggestions are the titles of games that can be bought, in the order of their best product | Every suggestion leads to results, and typos come back corrected | Product titles |
+| B43 | The search text is not a filter group: every filter count follows it. "Clear all" keeps the text | The counts say what can be found for that text | Clearing the text too |
+| B44 | While searching, "Most popular" stays in the address as `sort=popular` | Without it the store would fall back to "Relevance" | |
+| B45 | Suggestions are asked for in lower case with single spaces, so "Elden  Ring" and "elden ring" share one request and one browser cache entry | Fewer requests counted against the limit | One request per spelling |
+| B46 | A search text over 100 characters is refused, and the box takes at most 100 | Longer texts are not titles, and they cost more to compare | Cutting it silently |
+| B47 | Our own text when the search limit is reached: "Too many searches. Please wait a few seconds and try again." | Laravel's text "Too Many Attempts." does not say what to do | Laravel's text |
+| B48 | "Show popular products" shows the 8 most popular products | Enough to give a way on without a second page | A full page of 24 |
+| B49 | Escape, Tab out of the box, or a click on the dark layer closes the suggestions. The arrow keys do not move through them; Tab does | Simple and works with every screen reader | A full list box with arrow keys |
 
 ## Not decided yet
 
-Nothing. Q2 was answered by decision 104, Q3 by decisions 99 to 113, Q4 by 126, Q5 by 127.
+Nothing. Q2 was answered by decision 104, Q3 by decisions 99 to 113, Q4 by 126, Q5 by 127, Q6 by 132.

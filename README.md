@@ -3,7 +3,7 @@
 A study project: the buyer side of a digital game key marketplace in Eneba's style.
 Not affiliated with Eneba. No real payments. The plan is in [PLAN.md](PLAN.md), the reasons in [docs/decisions.md](docs/decisions.md), the tables in [docs/database.md](docs/database.md).
 
-**Status:** database, seed data, login, checkout with key delivery, the store page with filters, counts, sorting and pages, and the product page. Search and homepage are next.
+**Status:** database, seed data, login, checkout with key delivery, the store page with filters, counts, sorting and pages, the product page, and search with typos, suggestions and limits. The homepage is next.
 
 ## Parts
 

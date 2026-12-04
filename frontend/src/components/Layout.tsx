@@ -1,5 +1,6 @@
 import { Link, Outlet, ScrollRestoration } from 'react-router'
 import { countOf, useCart } from '../features/cart/cartStorage'
+import { SearchBox } from '../features/search/SearchBox'
 import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
 import { WakingUpNotice } from './WakingUpNotice'
@@ -22,11 +23,14 @@ export function Layout() {
     <div className="flex min-h-screen flex-col">
       <WakingUpNotice />
       <header>
-        <div className="mx-auto flex h-14 max-w-content items-center justify-between px-5 md:h-24">
+        <div className="mx-auto flex min-h-14 max-w-content flex-wrap items-center gap-x-3 px-5 md:h-24 md:flex-nowrap">
           <Link to="/" aria-label="Ameba home">
             <Logo />
           </Link>
-          <AccountMenu />
+          <SearchBox />
+          <div className="md:ml-auto">
+            <AccountMenu />
+          </div>
         </div>
         <nav aria-label="Main" className="bg-section">
           <div className="mx-auto flex min-h-12.5 max-w-content items-center px-2.5">

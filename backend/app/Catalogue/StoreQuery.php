@@ -7,14 +7,15 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * What the visitor chose on the store page, read from an address like
- * `?platform=steam&platform=gog&genre=rpg&price_from=5&sort=price_asc&page=2` (decision 120).
+ * `?q=elden&platform=steam&platform=gog&genre=rpg&price_from=5&sort=price_asc&page=2` (decisions 120 and 125).
  */
 final readonly class StoreQuery
 {
     /** Filter groups with checkboxes. Options of one group are joined with "or", groups with "and". */
     public const array GROUPS = ['platform', 'region', 'genre', 'type'];
 
-    public const array SORTS = ['popular', 'price_asc', 'price_desc', 'newest', 'oldest', 'name_asc', 'name_desc'];
+    /** "relevance" is the best search match first. Without a search text it is "popular". */
+    public const array SORTS = ['relevance', 'popular', 'price_asc', 'price_desc', 'newest', 'oldest', 'name_asc', 'name_desc'];
 
     public const array TYPES = ['game', 'dlc', 'gift_card'];
 
@@ -25,6 +26,7 @@ final readonly class StoreQuery
         public ?int $priceToCents = null,
         public string $sort = 'popular',
         public int $page = 1,
+        public string $text = '',
     ) {}
 
     public static function fromRequest(Request $request): self
@@ -46,6 +48,7 @@ final readonly class StoreQuery
             'price_to' => $single('price_to'),
             'sort' => $single('sort'),
             'page' => $single('page'),
+            'q' => $single('q'),
         ];
 
         $valid = Validator::make($data, [
@@ -57,16 +60,21 @@ final readonly class StoreQuery
             'price_to' => ['nullable', 'numeric', 'min:0', 'max:100000', 'decimal:0,2'],
             'sort' => ['nullable', 'in:'.implode(',', self::SORTS)],
             'page' => ['nullable', 'integer', 'between:1,10000'],
+            'q' => ['nullable', 'string', 'max:100'],
         ])->validate();
 
         $cents = fn (?string $euros) => $euros === null || $euros === '' ? null : (int) round((float) $euros * 100);
+
+        $text = trim((string) ($valid['q'] ?? ''));
+        $sort = $valid['sort'] ?? ($text === '' ? 'popular' : 'relevance');
 
         return new self(
             chosen: array_intersect_key($valid, array_flip(self::GROUPS)),
             priceFromCents: $cents($valid['price_from'] ?? null),
             priceToCents: $cents($valid['price_to'] ?? null),
-            sort: $valid['sort'] ?? 'popular',
+            sort: $sort === 'relevance' && $text === '' ? 'popular' : $sort,
             page: (int) ($valid['page'] ?? 1),
+            text: $text,
         );
     }
 

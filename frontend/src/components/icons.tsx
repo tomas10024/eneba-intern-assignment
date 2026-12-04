@@ -71,3 +71,10 @@ export const FilterIcon = ({ className }: IconProps) => (
     <path d="M4 6h16M7 12h10M10 18h4" />
   </svg>
 )
+
+export const SearchIcon = ({ className }: IconProps) => (
+  <svg {...svg(className)}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-4-4" />
+  </svg>
+)

@@ -47,7 +47,7 @@ return [
     'edition_prices' => ['Standard' => 1.0, 'Deluxe' => 1.25, 'Ultimate' => 1.5, 'Gold' => 1.35, 'Premium' => 1.4,
         'Complete' => 1.4, 'Definitive' => 1.15, 'Royal' => 1.5, 'Game of the Year' => 1.3],
 
-    'genres' => ['action' => 'Action', 'adventure' => 'Adventure', 'rpg' => 'Role-playing', 'shooter' => 'Shooter',
+    'genres' => ['action' => 'Action', 'adventure' => 'Adventure', 'rpg' => 'RPG', 'shooter' => 'Shooter',
         'open-world' => 'Open world', 'survival' => 'Survival', 'strategy' => 'Strategy', 'simulation' => 'Simulation',
         'racing' => 'Racing', 'sports' => 'Sports', 'fighting' => 'Fighting', 'horror' => 'Horror', 'indie' => 'Indie',
         'co-op' => 'Co-op', 'puzzle' => 'Puzzle'],

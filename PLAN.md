@@ -260,7 +260,7 @@ refund_pending -> refunded
 - Sign in gives the same answer and takes similar time for a known and an unknown email
 - Sign in limits: 5 failed per minute per email and address, 20 per minute per address, 30 failed per hour per email. Register: 10 per hour per address. Attempts are counted before the password is checked, so many at once cannot get through
 - Checkout limits: create order 10 per minute and 30 per hour per user; check payment 30, reveal 30 and simulated payment 20 per minute per user; cart check 60 per minute per address. The webhook has none, its signature is checked first
-- Rate limit still to come: search
+- Search limits per address: suggestions 30 per 10 seconds and 300 per 10 minutes; full results with a text the same, counted apart. The store without a text is not counted. Found products are kept 10 minutes on the server, searches 5 minutes in the browser
 - Webhook signature: time and message hashed with `SIMULATED_PAYMENT_SECRET`, valid for 5 minutes. The message is only a hint, the provider is always asked
 - After sign in, redirect only to internal pages
 - Browser data: one `['user']` entry, personal data under `['me', ...]`, removed when the user changes, also in other tabs
@@ -269,7 +269,7 @@ refund_pending -> refunded
 
 ## Tests
 
-Done: one test for every database rule, seed data, key encryption, text normalizing, login (sessions, request forgery, limits, return address, browser cache), and 1 to 8 below. Still to come: 9 and 10.
+Done: one test for every database rule, seed data, key encryption, text normalizing, login (sessions, request forgery, limits, return address, browser cache), and 1 to 9 below. Still to come: 10.
 
 Real Postgres, not SQLite. Parallel tests use separate processes with their own connections, all released at the same moment.
 
@@ -281,7 +281,7 @@ Real Postgres, not SQLite. Parallel tests use separate processes with their own 
 6. Late payment with and without a free key
 7. Provider unreachable; crash before the session ID is saved; failed refund
 8. Another user's order and key
-9. Search query list
+9. Search query list (66 typed texts)
 10. One browser test: search, cart, sign in, pay, reveal
 
 ## Build order
@@ -295,7 +295,7 @@ Real Postgres, not SQLite. Parallel tests use separate processes with their own 
 **Friday**
 1. Deploy early with the minimal flow
 2. Full store page (filters, counts, sorting, pages) and product page (done)
-3. Search
+3. Search (done)
 4. Homepage blocks
 
 **Sunday (reserve)**

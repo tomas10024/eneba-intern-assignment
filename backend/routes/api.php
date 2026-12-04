@@ -8,6 +8,7 @@ use App\Http\Controllers\Catalogue\ProductController;
 use App\Http\Controllers\Orders\OrderController;
 use App\Http\Controllers\Payments\SimulatedPaymentController;
 use App\Http\Controllers\Payments\SimulatedWebhookController;
+use App\Http\Controllers\Search\SuggestionController;
 use App\Http\Middleware\ContinueOrdersAfterwards;
 use App\Http\Middleware\RequireSession;
 use Illuminate\Http\Request;
@@ -17,11 +18,13 @@ use Illuminate\Support\Facades\Route;
 // so a slow answer can never replace the login cookie.
 Route::middleware(ContinueOrdersAfterwards::class)->group(function (): void {
     Route::controller(ProductController::class)->group(function (): void {
-        Route::get('/products', 'index');
-        Route::get('/filters', 'filters');
+        // Counted only with a search text (decision 132).
+        Route::get('/products', 'index')->middleware('throttle:search');
+        Route::get('/filters', 'filters')->middleware('throttle:search');
         Route::get('/products/{slug}', 'show');
         Route::get('/products/{slug}/offers', 'offers');
     });
+    Route::get('/search/suggestions', SuggestionController::class)->middleware('throttle:suggestions');
     Route::post('/cart/validate', [CartController::class, 'check'])->middleware('throttle:cart');
 });
 
