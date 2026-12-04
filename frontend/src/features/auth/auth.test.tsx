@@ -83,7 +83,7 @@ test('a return address on another site is ignored', async () => {
   answers['/api/login'] = buyer
   const router = open(`/login?next=${encodeURIComponent('/..//example.com')}`)
   await signIn()
-  await heading('Home')
+  await heading('Ameba: game keys, DLC and gift cards')
   expect(router.state.location.pathname).toBe('/')
 })
 
@@ -125,7 +125,7 @@ test('a double click sends one request', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Please wait…' }))
   await act(async () => answer(Response.json({ email: 'buyer@example.com' })))
 
-  await heading('Home')
+  await heading('Ameba: game keys, DLC and gift cards')
   expect(calls.filter((call) => call.path === '/api/login')).toHaveLength(1)
 })
 
@@ -196,7 +196,7 @@ test('signing in keeps the cart', async () => {
   localStorage.setItem(CART_STORAGE_KEY, '[1]')
   open('/login')
   await signIn()
-  await heading('Home')
+  await heading('Ameba: game keys, DLC and gift cards')
   expect(localStorage.getItem(CART_STORAGE_KEY)).toBe('[1]')
 })
 

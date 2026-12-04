@@ -123,7 +123,7 @@ function NothingFound({ text }: { text: string }) {
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:gap-5 xl:grid-cols-4">
             {popular.data.products.slice(0, POPULAR_COUNT).map((product) => (
-              <ProductCard key={product.slug} product={product} />
+              <ProductCard key={product.slug} product={product} Heading="h3" />
             ))}
           </div>
         </section>

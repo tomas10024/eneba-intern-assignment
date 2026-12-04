@@ -21,7 +21,7 @@ beforeEach(() => {
 
 test('the home page shows the study project note', () => {
   open('/')
-  expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Ameba: game keys, DLC and gift cards' })).toBeInTheDocument()
   expect(screen.getByText(/not affiliated with Eneba/)).toBeInTheDocument()
 })
 

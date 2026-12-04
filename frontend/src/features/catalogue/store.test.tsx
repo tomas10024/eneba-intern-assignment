@@ -107,6 +107,15 @@ test('sorting changes the products, not the counts', async () => {
   expect(server.to('GET', '/filters')).toHaveLength(1)
 })
 
+test('"Biggest discount" is a sort, as "Show all" under Best deals needs', async () => {
+  server.answers['GET /products?sort=discount'] = () => result()
+  const { router } = openPage('/store')
+
+  await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Sort by' }), 'Biggest discount')
+  await waitFor(() => expect(router.state.location.search).toBe('?sort=discount'))
+  expect(server.to('GET', '/products?sort=discount')).toHaveLength(1)
+})
+
 test('a price is applied with Enter, a wrong one is marked and not sent', async () => {
   answerEverything()
   const { router } = openPage('/store')

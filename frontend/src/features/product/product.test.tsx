@@ -51,6 +51,7 @@ beforeEach(() => {
     'GET /products/elden-ring': () => Response.json(details()),
     'GET /products/elden-ring/offers': () => Response.json(offers()),
     'POST /cart/validate': () => Response.json({ lines: [], total_cents: 0, can_be_bought: false }),
+    'POST /products/elden-ring/views': () => new Response(null, { status: 204 }),
   })
 })
 

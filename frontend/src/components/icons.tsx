@@ -78,3 +78,30 @@ export const SearchIcon = ({ className }: IconProps) => (
     <path d="m20 20-4-4" />
   </svg>
 )
+
+export const GamepadIcon = ({ className }: IconProps) => (
+  <svg {...svg(className)}>
+    <path d="M7 8h10a4 4 0 0 1 4 4v1.5a3 3 0 0 1-5.3 1.9L14.5 14h-5l-1.2 1.4A3 3 0 0 1 3 13.5V12a4 4 0 0 1 4-4Z" />
+    <path d="M8 10.5v3M6.5 12h3M15.5 11.5h.01M17.5 12.5h.01" />
+  </svg>
+)
+
+export const PuzzleIcon = ({ className }: IconProps) => (
+  <svg {...svg(className)}>
+    <path d="M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4h-4v-2a2 2 0 1 0-4 0v2H6v-4H4a2 2 0 1 1 0-4h2V6h4Z" />
+  </svg>
+)
+
+export const GiftIcon = ({ className }: IconProps) => (
+  <svg {...svg(className)}>
+    <rect x="3" y="8" width="18" height="4" />
+    <path d="M5 12v8h14v-8M12 8v12M12 8c-1-3-5-4-5-1.5S10 8 12 8Zm0 0c1-3 5-4 5-1.5S14 8 12 8Z" />
+  </svg>
+)
+
+export const TagIcon = ({ className }: IconProps) => (
+  <svg {...svg(className)}>
+    <path d="M3 12V4h8l10 10-8 8L3 12Z" />
+    <circle cx="7.5" cy="8.5" r="1.5" />
+  </svg>
+)

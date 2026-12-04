@@ -7,7 +7,8 @@ import { Cover } from './Cover'
 import type { ProductCardData } from './products'
 import { RegionName } from './RegionName'
 
-export function ProductCard({ product }: { product: ProductCardData }) {
+/** @param Heading h3 when the card sits in a section with its own h2 title. */
+export function ProductCard({ product, Heading = 'h2' }: { product: ProductCardData; Heading?: 'h2' | 'h3' }) {
   const { offer } = product
   const discount = offer.old_price_cents ? Math.round((1 - offer.price_cents / offer.old_price_cents) * 100) : 0
 
@@ -17,11 +18,11 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         <Cover cover={product.cover} className="h-26 w-19 sm:h-60 sm:w-full" />
       </Link>
       <div className="flex flex-1 flex-col gap-1 sm:px-4 sm:pb-4">
-        <h2 className="line-clamp-2 text-xs/[18px] font-extrabold">
+        <Heading className="line-clamp-2 text-xs/[18px] font-extrabold">
           <Link to={`/products/${product.slug}`} className="hover:text-action">
             {product.title}
           </Link>
-        </h2>
+        </Heading>
         <RegionName region={product.region} />
         <p className="mt-auto pt-2 text-xs font-extrabold">
           From{' '}

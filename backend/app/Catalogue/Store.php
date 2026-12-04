@@ -102,6 +102,12 @@ class Store
             return $products->orderByRaw('array_position(?::bigint[], cheapest.product_id)', [$this->found($query->text)]);
         }
 
+        // "Biggest discount" (decision 136). Products without an old price come last, the most popular first.
+        if ($query->sort === 'discount') {
+            return $products->orderByRaw('(cheapest.old_price_cents - cheapest.price_cents)::numeric / cheapest.old_price_cents DESC NULLS LAST')
+                ->orderByDesc('cheapest.sold_count')->orderBy('cheapest.product_id');
+        }
+
         [$column, $direction] = match ($query->sort) {
             'price_asc' => ['price_cents', 'asc'],
             'price_desc' => ['price_cents', 'desc'],

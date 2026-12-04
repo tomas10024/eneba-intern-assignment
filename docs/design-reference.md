@@ -64,7 +64,7 @@ Titles use weight 700 on Eneba, but the browser shows 800 because 700 is not loa
 | Search box | 550 x 57, white 1 px border, no fill, icon on the left | Icon opens it |
 | Filter panel | 220 wide, groups separated by thin lines | "Sort and filter" button |
 | Store grid | 4 columns of 225, gap 20 | One column of horizontal cards |
-| Home rows | Large cards about 225 wide, smaller ones about 200, gap 20, then "Show all" | Horizontal cards, one under another |
+| Home rows | Large cards about 225 wide, smaller ones about 200, gap 20, then "Show all". 15 cards in a slider, 5 visible, side arrows on hover. "Recently viewed" (5 cards) comes above "Recommended for you" | Horizontal cards, one under another |
 | Product page | Content 980 wide, offer box on the right | Stacked |
 | Offer row | 109 high, padding 20 | Not studied |
 

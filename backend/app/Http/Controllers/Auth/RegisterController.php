@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Auth\SignInLimiter;
+use App\Home\ProductViews;
+use App\Home\Visitor;
 use App\Http\Requests\RegisterRequest;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -13,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 class RegisterController
 {
-    public function __invoke(RegisterRequest $request, SignInLimiter $limiter): JsonResponse
+    public function __invoke(RegisterRequest $request, SignInLimiter $limiter, ProductViews $views): JsonResponse
     {
         $limiter->countRegistration($request);
 
@@ -26,6 +28,11 @@ class RegisterController
 
         // Gives the session a new ID and a new forgery token.
         Auth::guard('web')->login($user);
+
+        // What the guest looked at before signing in now belongs to the account (decision 134).
+        if ($guestId = Visitor::guestIdOf($request)) {
+            $views->moveToUser($guestId, $user->id);
+        }
 
         return response()->json($user->only('email'), 201);
     }

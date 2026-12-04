@@ -207,6 +207,17 @@ Decided on 4 December 2026.
 | 131 | Suggestions start at 2 letters. On a phone an icon opens the search box. The results page says "Results for 'x'" and the box keeps the text. The box is in the header on every page | Eneba's behaviour | |
 | 132 | Search limits and caching in layers. Browser: suggestions and results are kept for 5 minutes. Server: the matching products of each search text are kept for 10 minutes in files on the server, not in Postgres; prices and stock are still read live. Limit per address, suggestions and results counted apart: 30 per 10 seconds and 300 per 10 minutes. When the suggestion limit is hit, the box says "Press Enter to see results" | 60 a minute was too easy to hit, above all for several people behind one address. Two built-in windows behave almost like a sliding window. A server cache does not stop a script with new texts, the limit does | A true sliding window of our own (120 a minute), one limit of 300 a minute (Q6) |
 
+## Home page
+
+Decided on 4 December 2026, after looking at eneba.com.
+
+| # | Decision | Why | Instead of |
+|---|---|---|---|
+| 133 | Blocks in Eneba's order: banner strip, shortcut icons (product types and platforms), Recently viewed (5 cards, only when there are views), Recommended for you, Top games, Best deals, Best selling gift cards, then Categories (genre tiles with product counts and "Load more"). Rows hold up to 15 cards in a slider: 5 show, side arrows appear on hover, then "Show all" | Eneba's order and look, with every block of the plan. The owner saw Recently viewed above Recommended and 15 cards per row on Eneba | Only the 6 planned blocks, Eneba's blocks including "Upcoming games" (needs pre-orders) |
+| 134 | A guest is a random ID made by the browser, kept in its storage and sent in a header. Views are saved on the server. Signing in moves the guest's views to the account, keeping the newer time when both exist | Fits the `product_views` table and the rule in database.md. Guests still get no session or cookie | One list per browser never linked to the account, views kept only in the browser |
+| 135 | Banners in a strip like Eneba: one large with the next ones peeking in, arrows and swipe, no automatic movement | Eneba's look, and nothing moves on its own | Turning every 5 seconds with a pause button, one banner at a time with dots |
+| 136 | A store sort "Biggest discount". "Show all" under Best deals opens the store with it | The link shows exactly the deals | An "On sale" filter, no "Show all" for deals |
+
 ## Documents
 
 | # | Decision | Why | Instead of |
@@ -270,6 +281,17 @@ Small choices made by AI during a build step. The project owner can change any o
 | B47 | Our own text when the search limit is reached: "Too many searches. Please wait a few seconds and try again." | Laravel's text "Too Many Attempts." does not say what to do | Laravel's text |
 | B48 | "Show popular products" shows the 8 most popular products | Enough to give a way on without a second page | A full page of 24 |
 | B49 | Escape, Tab out of the box, or a click on the dark layer closes the suggestions. The arrow keys do not move through them; Tab does | Simple and works with every screen reader | A full list box with arrow keys |
+| B50 | Home rows show one product per game: its most sold one, and in Best deals its biggest discount | Otherwise one game fills a row with its regions and platforms | Every product |
+| B51 | Best deals shows only keys that work in the buyer's country | The deepest discounts were mostly Turkey and Latin America keys a Lithuanian buyer cannot use | Every region |
+| B52 | Recommended: games sharing the most genres with the last 10 viewed games, the most sold first, viewed games left out, then Top games to fill the row | Explainable, and the row is never empty (decision 51) | Same platform, or bestsellers only |
+| B53 | Each visitor keeps their newest 20 views. Products that cannot be bought now are left out of Recently viewed | The row shows 5 and recommendations use 10, so the table cannot grow without end | Keeping every view |
+| B54 | Recording a view needs no forgery token, and is limited to 60 per minute per address | A guest has no session to get a token from. Signed-in visitors' cookies are not sent from other sites (SameSite=Lax), and a forged view changes nothing of value | A token, which would create a session for every guest |
+| B55 | The guest ID is sent with every request in one header | Simplest, and it carries nothing personal | Only on the requests that need it |
+| B56 | Every home block has its own row with an optional "Show all" address that must stay inside Ameba. Each type appears once (rule U5). A switched off block answers "not found" | The links come from the database like the titles, and an old page cannot show a switched off block | Links in the frontend |
+| B57 | Own icons: a gamepad for games and consoles, a puzzle piece for DLC, a gift for gift cards, a screen for computer stores, one tag for every genre | No store logos (decision 82) | Logos |
+| B58 | On a phone, rows show their first 5 cards one under another; banners and shortcuts swipe | Eneba's phone layout (design reference) | 15 cards one under another |
+| B59 | Product card titles are a lower heading inside titled sections, also in "Gamers also viewed" | A correct outline for screen readers. Before, card titles had the same level as the section title | |
+| B60 | A migration replaced the home blocks of the public database. An empty database gets them from the seeders, both from the same list | The public store already had the old 6 blocks | Changing them by hand on Neon |
 
 ## Not decided yet
 

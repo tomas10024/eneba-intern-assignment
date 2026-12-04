@@ -1,3 +1,4 @@
+import { guestId } from './guest'
 import { trackRequest } from './pendingRequests'
 
 export class ApiError extends Error {
@@ -39,7 +40,7 @@ async function refreshCsrfCookie(signal?: AbortSignal) {
 }
 
 async function send(path: string, { method = 'GET', body, signal, isPublic = false }: Options) {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', 'X-Guest-Id': guestId() }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
   if (method !== 'GET' && !isPublic) {

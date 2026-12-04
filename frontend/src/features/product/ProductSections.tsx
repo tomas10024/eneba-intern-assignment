@@ -202,7 +202,7 @@ export function AlsoViewed({ products }: { products: ProductDetails['also_viewed
       <h2 className={blockTitle}>Gamers also viewed</h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {(showAll ? products : products.slice(0, ALSO_VIEWED_FIRST)).map((product) => (
-          <ProductCard key={product.slug} product={product} />
+          <ProductCard key={product.slug} product={product} Heading="h3" />
         ))}
       </div>
       {!showAll && products.length > ALSO_VIEWED_FIRST && (

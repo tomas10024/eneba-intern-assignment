@@ -5,12 +5,15 @@ use App\Http\Controllers\Auth\SignInController;
 use App\Http\Controllers\Auth\SignOutController;
 use App\Http\Controllers\Catalogue\CartController;
 use App\Http\Controllers\Catalogue\ProductController;
+use App\Http\Controllers\Home\HomeController;
+use App\Http\Controllers\Home\ProductViewController;
 use App\Http\Controllers\Orders\OrderController;
 use App\Http\Controllers\Payments\SimulatedPaymentController;
 use App\Http\Controllers\Payments\SimulatedWebhookController;
 use App\Http\Controllers\Search\SuggestionController;
 use App\Http\Middleware\ContinueOrdersAfterwards;
 use App\Http\Middleware\RequireSession;
+use App\Http\Middleware\UseSessionIfPresent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +28,22 @@ Route::middleware(ContinueOrdersAfterwards::class)->group(function (): void {
         Route::get('/products/{slug}/offers', 'offers');
     });
     Route::get('/search/suggestions', SuggestionController::class)->middleware('throttle:suggestions');
+
+    // Home page blocks (decisions 47 and 133). Recently viewed and recommended belong to one visitor (decision 134).
+    Route::prefix('home')->controller(HomeController::class)->group(function (): void {
+        Route::get('/layout', 'layout');
+        Route::get('/banners', 'banners');
+        Route::get('/shortcuts', 'shortcuts');
+        Route::get('/bestsellers', 'bestsellers');
+        Route::get('/deals', 'deals');
+        Route::get('/gift-cards', 'giftCards');
+        Route::get('/categories', 'categories');
+        Route::middleware(UseSessionIfPresent::class)->group(function (): void {
+            Route::get('/recently-viewed', 'recentlyViewed');
+            Route::get('/recommended', 'recommended');
+        });
+    });
+    Route::post('/products/{slug}/views', ProductViewController::class)->middleware([UseSessionIfPresent::class, 'throttle:views']);
     Route::post('/cart/validate', [CartController::class, 'check'])->middleware('throttle:cart');
 });
 

@@ -5,6 +5,7 @@ import { RequireUser } from '../features/auth/RequireUser'
 import { CartPage } from '../pages/CartPage'
 import { CheckoutPage } from '../pages/CheckoutPage'
 import { EmptyPage } from '../pages/EmptyPage'
+import { HomePage } from '../pages/HomePage'
 import { OrderPage } from '../pages/OrderPage'
 import { OrdersPage } from '../pages/OrdersPage'
 import { PayPage } from '../pages/PayPage'
@@ -24,7 +25,7 @@ export const routes: RouteObject[] = [
   {
     element: <Layout />,
     children: [
-      { index: true, element: <EmptyPage title="Home" /> },
+      { index: true, element: <HomePage /> },
       { path: 'store', element: <StorePage /> },
       { path: 'products/:slug', element: <ProductPage /> },
       { path: 'cart', element: <CartPage /> },

@@ -153,6 +153,7 @@ How to read: **Database** means a constraint or index makes breaking the rule im
 | U2 | Recently viewed has one row per visitor and product; a new view updates its time | Database |
 | U3 | A view belongs to a signed-in user or to a guest ID, never both or neither | Database |
 | U4 | Home blocks have a unique position | Database |
+| U5 | Each home block type appears once | Database |
 
 **Locking order** (prevents deadlocks): user, then order, then offers by ID, then keys by ID, then products by ID (for `sold_count`). Never call the payment provider while holding a lock. Waiting for a lock ends after 5 seconds with "busy".
 
@@ -236,7 +237,7 @@ refund_pending -> refunded
 
 | Area | Endpoints |
 |---|---|
-| Home | `GET /api/home/layout`, `/banners`, `/categories`, `/bestsellers`, `/deals`, `/recently-viewed`, `/recommended` |
+| Home | `GET /api/home/layout`, `/banners`, `/shortcuts`, `/recently-viewed`, `/recommended`, `/bestsellers`, `/deals`, `/gift-cards`, `/categories` |
 | Store | `GET /api/products`, `/api/filters`, `/api/products/{slug}`, `/api/products/{slug}/offers` |
 | Search | `GET /api/search/suggestions`; full results use `/api/products?q=` |
 | Views | `POST /api/products/{slug}/views` |
@@ -259,7 +260,7 @@ refund_pending -> refunded
 - Passwords: bcrypt cost 10, 8 characters to 72 bytes, not the email, not common
 - Sign in gives the same answer and takes similar time for a known and an unknown email
 - Sign in limits: 5 failed per minute per email and address, 20 per minute per address, 30 failed per hour per email. Register: 10 per hour per address. Attempts are counted before the password is checked, so many at once cannot get through
-- Checkout limits: create order 10 per minute and 30 per hour per user; check payment 30, reveal 30 and simulated payment 20 per minute per user; cart check 60 per minute per address. The webhook has none, its signature is checked first
+- Checkout limits: create order 10 per minute and 30 per hour per user; check payment 30, reveal 30 and simulated payment 20 per minute per user; cart check 60 per minute per address. Recording a product view: 60 per minute per address. The webhook has none, its signature is checked first
 - Search limits per address: suggestions 30 per 10 seconds and 300 per 10 minutes; full results with a text the same, counted apart. The store without a text is not counted. Found products are kept 10 minutes on the server, searches 5 minutes in the browser
 - Webhook signature: time and message hashed with `SIMULATED_PAYMENT_SECRET`, valid for 5 minutes. The message is only a hint, the provider is always asked
 - After sign in, redirect only to internal pages
@@ -296,7 +297,7 @@ Real Postgres, not SQLite. Parallel tests use separate processes with their own 
 1. Deploy early with the minimal flow
 2. Full store page (filters, counts, sorting, pages) and product page (done)
 3. Search (done)
-4. Homepage blocks
+4. Homepage blocks (done)
 
 **Sunday (reserve)**
 1. Visual polish, phone layout, error states

@@ -4,6 +4,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { usePageTitle } from '../components/usePageTitle'
 import { Cover } from '../features/catalogue/Cover'
 import { useProduct, useProductOffers } from '../features/catalogue/useProducts'
+import { useRecordView } from '../features/home/useHome'
 import {
   AlsoViewed,
   Breadcrumb,
@@ -23,6 +24,7 @@ export function ProductPage() {
   const { slug = '' } = useParams()
   const product = useProduct(slug)
   const offers = useProductOffers(slug)
+  useRecordView(slug)
   const [tab, setTab] = useState<DetailsTab>('description')
   usePageTitle(product.data?.title ?? 'Product')
 

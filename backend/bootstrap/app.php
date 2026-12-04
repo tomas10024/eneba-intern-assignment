@@ -28,6 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Not for the whole API: every visit to a public address would create a session.
         $middleware->group('visitor', [EnsureFrontendRequestsAreStateful::class]);
 
+        // Recording a view changes nothing of value, and guests call it without a session or token.
+        // Signed-in visitors' cookies are not sent with requests from other sites (SameSite=Lax).
+        $middleware->validateCsrfTokens(except: ['api/products/*/views']);
+
         // There is no server-rendered login page to redirect guests to.
         $middleware->redirectGuestsTo(fn () => null);
     })

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Auth\SignInLimiter;
+use App\Home\ProductViews;
+use App\Home\Visitor;
 use App\Http\Requests\SignInRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -12,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class SignInController
 {
-    public function __invoke(SignInRequest $request, SignInLimiter $limiter): JsonResponse
+    public function __invoke(SignInRequest $request, SignInLimiter $limiter, ProductViews $views): JsonResponse
     {
         $email = $request->validated('email');
         $limiter->countSignIn($request, $email);
@@ -28,6 +30,11 @@ class SignInController
 
         // Gives the session a new ID and a new forgery token.
         Auth::guard('web')->login($user);
+
+        // What the guest looked at before signing in now belongs to the account (decision 134).
+        if ($guestId = Visitor::guestIdOf($request)) {
+            $views->moveToUser($guestId, $user->id);
+        }
 
         return response()->json($user->only('email'));
     }

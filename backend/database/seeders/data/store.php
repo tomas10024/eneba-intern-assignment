@@ -69,9 +69,16 @@ return [
     'cover_colors' => ['#e4572e', '#17bebb', '#ffc914', '#76b041', '#a23b72', '#2e86ab', '#f18f01', '#c73e1d', '#5f0f40', '#0f4c5c'],
     'cover_patterns' => ['dots', 'lines', 'grid', 'rings', 'waves', 'triangles'],
 
+    // Type, title, most items, "Show all" address. Eneba's order (decision 133).
     'home_blocks' => [
-        ['banners', 'Featured', 4], ['categories', 'Categories', 8], ['bestsellers', 'Bestsellers', 10],
-        ['deals', 'Best deals', 10], ['recently_viewed', 'Recently viewed', 10], ['recommended', 'Recommended for you', 10],
+        ['banners', 'Featured', 6, null],
+        ['shortcuts', 'Shop by type and platform', 12, null],
+        ['recently_viewed', 'Recently viewed', 5, null],
+        ['recommended', 'Recommended for you', 15, '/store'],
+        ['bestsellers', 'Top games', 15, '/store?type=game'],
+        ['deals', 'Best deals', 15, '/store?sort=discount'],
+        ['gift_cards', 'Best selling gift cards', 15, '/store?type=gift_card'],
+        ['categories', 'Categories', 15, null],
     ],
 
     'banners' => [

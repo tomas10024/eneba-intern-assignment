@@ -32,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('reveal', fn (Request $request) => Limit::perMinute(30)->by($request->user()->id));
         RateLimiter::for('simulated-payment', fn (Request $request) => Limit::perMinute(20)->by($request->user()->id));
         RateLimiter::for('cart', fn (Request $request) => Limit::perMinute(60)->by(VisitorAddress::of($request)));
+        RateLimiter::for('views', fn (Request $request) => Limit::perMinute(60)->by(VisitorAddress::of($request)));
 
         // Search (decision 132): fast typing fits the short limit, a script does not fit the long one.
         // Suggestions and full results are counted apart. Browsing the store without a text is not counted.

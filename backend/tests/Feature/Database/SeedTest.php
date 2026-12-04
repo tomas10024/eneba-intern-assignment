@@ -5,6 +5,7 @@ namespace Tests\Feature\Database;
 use App\Keys\KeyVault;
 use App\Search\TextNormalizer;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\HomeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -34,11 +35,23 @@ class SeedTest extends TestCase
     {
         // The public store was filled before the product page details existed.
         $this->seed(DatabaseSeeder::class);
-        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
         $this->assertSame('4.9', DB::table('sellers')->where('name', 'Keyharbour')->value('rating'));
 
         $this->artisan('migrate')->assertSuccessful();
         $this->assertProductPageDetails();
+    }
+
+    public function test_the_migration_replaces_the_home_blocks_of_a_store_that_already_has_data(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        $this->assertSame(['banners', 'categories', 'bestsellers', 'deals', 'recently_viewed', 'recommended'],
+            DB::table('home_blocks')->orderBy('sort_order')->pluck('block_type')->all());
+
+        $this->artisan('migrate')->assertSuccessful();
+        $this->assertSame(array_column(HomeSeeder::blocks(), 'block_type'), DB::table('home_blocks')->orderBy('sort_order')->pluck('block_type')->all());
+        $this->assertSame('/store?sort=discount', DB::table('home_blocks')->where('block_type', 'deals')->value('link_url'));
     }
 
     public function test_every_run_gives_the_same_store(): void
@@ -56,7 +69,7 @@ class SeedTest extends TestCase
     {
         $tables = ['games', 'products', 'sellers', 'offers', 'game_keys', 'home_blocks', 'banners'];
 
-        $this->assertSame([80, 300, 25, 1200, 10000, 6, 4], array_map(fn ($table) => DB::table($table)->count(), $tables));
+        $this->assertSame([80, 300, 25, 1200, 10000, 8, 4], array_map(fn ($table) => DB::table($table)->count(), $tables));
     }
 
     private function assertFiltersHaveResults(): void

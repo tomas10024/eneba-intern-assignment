@@ -15,7 +15,7 @@ final readonly class StoreQuery
     public const array GROUPS = ['platform', 'region', 'genre', 'type'];
 
     /** "relevance" is the best search match first. Without a search text it is "popular". */
-    public const array SORTS = ['relevance', 'popular', 'price_asc', 'price_desc', 'newest', 'oldest', 'name_asc', 'name_desc'];
+    public const array SORTS = ['relevance', 'popular', 'discount', 'price_asc', 'price_desc', 'newest', 'oldest', 'name_asc', 'name_desc'];
 
     public const array TYPES = ['game', 'dlc', 'gift_card'];
 

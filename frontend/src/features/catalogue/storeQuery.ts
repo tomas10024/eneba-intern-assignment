@@ -3,6 +3,7 @@
 export const SORTS = [
   { value: 'relevance', name: 'Relevance' },
   { value: 'popular', name: 'Most popular' },
+  { value: 'discount', name: 'Biggest discount' },
   { value: 'price_asc', name: 'Price: low to high' },
   { value: 'price_desc', name: 'Price: high to low' },
   { value: 'newest', name: 'Release date: newest' },
