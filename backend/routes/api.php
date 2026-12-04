@@ -16,7 +16,12 @@ use Illuminate\Support\Facades\Route;
 // Public addresses (catalogue, search, cart check) go here. They have no session and no cookies,
 // so a slow answer can never replace the login cookie.
 Route::middleware(ContinueOrdersAfterwards::class)->group(function (): void {
-    Route::get('/products', [ProductController::class, 'index']);
+    Route::controller(ProductController::class)->group(function (): void {
+        Route::get('/products', 'index');
+        Route::get('/filters', 'filters');
+        Route::get('/products/{slug}', 'show');
+        Route::get('/products/{slug}/offers', 'offers');
+    });
     Route::post('/cart/validate', [CartController::class, 'check'])->middleware('throttle:cart');
 });
 

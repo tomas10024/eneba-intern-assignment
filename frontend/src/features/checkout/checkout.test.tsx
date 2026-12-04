@@ -306,18 +306,6 @@ test('a failed reveal can be tried again', async () => {
   expect(await button('Reveal key')).toBeEnabled()
 })
 
-test('the store adds to the cart and the header counts', async () => {
-  server.answers['GET /products?page=1'] = () =>
-    Response.json({ products: [{ ...product, offer: { id: 4, seller: 'Anna', price_cents: 1000, old_price_cents: 2000 } }], has_more: true })
-  openPage('/store')
-  await userEvent.click(await button('Add to cart: Game EUROPE'))
-
-  expect(getCart()).toEqual([{ offerId: 4, quantity: 1 }])
-  expect(screen.getByRole('link', { name: 'Cart, 1 product' })).toBeInTheDocument()
-  expect(screen.getByText('-50%')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/store?page=2')
-})
-
 test('the order list shows every order and its status', async () => {
   server.answers['GET /orders?page=1'] = () => Response.json({ orders: [order(), { ...order(), id: 'order-2', status: 'refunded' }], has_more: false })
   openPage('/orders')

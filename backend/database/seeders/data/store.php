@@ -52,15 +52,18 @@ return [
         'racing' => 'Racing', 'sports' => 'Sports', 'fighting' => 'Fighting', 'horror' => 'Horror', 'indie' => 'Indie',
         'co-op' => 'Co-op', 'puzzle' => 'Puzzle'],
 
-    // name, rating, reviews. The last one is switched off, so its offers must never be buyable.
+    // name, rating from 0 to 10, reviews, verified by Ameba (decision 126). The last one is switched off,
+    // so its offers must never be buyable.
     'sellers' => [
-        ['Keyharbour', 4.9, 48210], ['PixelPantry', 4.8, 31544], ['NorthLoot', 4.9, 27890], ['Glitchmart', 4.5, 19872],
-        ['Quest Cellar', 4.7, 16405], ['Byte Bazaar', 4.6, 15233], ['Lootlantern', 4.8, 12876], ['Second Save', 4.4, 11209],
-        ['Amber Keys', 4.9, 9841], ['Respawn Depot', 4.6, 8732], ['Codeorchard', 4.7, 7415], ['Moonbit', 4.3, 6920],
-        ['Checkpoint Trade', 4.8, 5544], ['Tiny Dragon', 4.5, 4312], ['Vault Nine', 4.6, 3980], ['Coinbird', 4.2, 2876],
-        ['Joypad Junction', 4.7, 2145], ['Softkeys', 4.1, 1730], ['Arcade Attic', 4.4, 1288], ['Level Ledger', 4.0, 903],
-        ['Grindstone', 3.8, 512], ['Polar Pixel', 4.9, 331], ['New Game Plus', 4.6, 87], ['Fresh Start', 5.0, 12],
-        ['Closed Shop', 3.1, 640],
+        ['Keyharbour', 9.87, 48210, true], ['PixelPantry', 9.64, 31544, false], ['NorthLoot', 9.91, 27890, true],
+        ['Glitchmart', 9.02, 19872, false], ['Quest Cellar', 9.45, 16405, false], ['Byte Bazaar', 9.23, 15233, false],
+        ['Lootlantern', 9.71, 12876, true], ['Second Save', 8.86, 11209, false], ['Amber Keys', 9.78, 9841, true],
+        ['Respawn Depot', 9.18, 8732, false], ['Codeorchard', 9.52, 7415, false], ['Moonbit', 8.64, 6920, false],
+        ['Checkpoint Trade', 9.60, 5544, true], ['Tiny Dragon', 9.05, 4312, false], ['Vault Nine', 9.33, 3980, false],
+        ['Coinbird', 8.41, 2876, false], ['Joypad Junction', 9.48, 2145, false], ['Softkeys', 8.20, 1730, false],
+        ['Arcade Attic', 8.79, 1288, false], ['Level Ledger', 7.95, 903, false], ['Grindstone', 7.61, 512, false],
+        ['Polar Pixel', 9.84, 331, false], ['New Game Plus', 9.27, 87, false], ['Fresh Start', 9.95, 12, false],
+        ['Closed Shop', 6.20, 640, true],
     ],
 
     'cover_colors' => ['#e4572e', '#17bebb', '#ffc914', '#76b041', '#a23b72', '#2e86ab', '#f18f01', '#c73e1d', '#5f0f40', '#0f4c5c'],

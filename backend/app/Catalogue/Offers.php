@@ -9,8 +9,6 @@ use Illuminate\Support\Facades\DB;
 /** Reads offers. One can be bought if it, its product and its seller are active and it has a free key (rule C6). */
 class Offers
 {
-    private const int PER_PAGE = 24;
-
     /**
      * Active offers by ID, with or without free keys.
      *
@@ -39,31 +37,42 @@ class Offers
     }
 
     /**
-     * The cheapest offer of every product, popular products first (rules C6 and C8).
-     *
-     * @return array{products: list<array<string, mixed>>, has_more: bool}
+     * The cheapest offer of every product that can be bought, one row per product (rules C6 and C8).
+     * Read it as the table `cheapest`.
      */
-    public function popularProducts(int $page): array
+    public function cheapestPerProduct(): Builder
     {
         $cheapest = $this->inStock($this->query())
             ->distinct('offers.product_id')
             ->orderBy('offers.product_id')->orderBy('offers.price_cents')->orderBy('offers.id');
 
-        $rows = DB::query()->fromSub($cheapest, 'cheapest')
-            ->orderByDesc('sold_count')->orderBy('product_id')
-            ->offset(($page - 1) * self::PER_PAGE)->limit(self::PER_PAGE + 1)->get();
+        return DB::query()->fromSub($cheapest, 'cheapest');
+    }
 
+    /**
+     * Offers of one product that can be bought, cheapest first.
+     *
+     * @return Collection<int, object>
+     */
+    public function ofProduct(int $productId): Collection
+    {
+        return $this->inStock($this->query())
+            ->where('offers.product_id', $productId)
+            ->orderBy('offers.price_cents')->orderBy('offers.id')
+            ->get();
+    }
+
+    /** A product card with its cheapest offer. */
+    public function card(object $row): array
+    {
         return [
-            'products' => $rows->take(self::PER_PAGE)->map(fn (object $row) => [
-                ...$this->describeProduct($row),
-                'offer' => [
-                    'id' => $row->id,
-                    'seller' => $row->seller,
-                    'price_cents' => $row->price_cents,
-                    'old_price_cents' => $row->old_price_cents,
-                ],
-            ])->values()->all(),
-            'has_more' => $rows->count() > self::PER_PAGE,
+            ...$this->describeProduct($row),
+            'offer' => [
+                'id' => $row->id,
+                'seller' => $row->seller,
+                'price_cents' => $row->price_cents,
+                'old_price_cents' => $row->old_price_cents,
+            ],
         ];
     }
 
@@ -96,9 +105,11 @@ class Offers
             ->where('offers.is_active', true)->where('products.is_active', true)->where('sellers.is_active', true)
             ->select([
                 'offers.id', 'offers.product_id', 'offers.price_cents', 'offers.old_price_cents',
-                'products.slug', 'products.title', 'products.sold_count',
-                'games.title as game_title', 'games.cover_color', 'games.cover_pattern',
-                'platforms.name as platform', 'regions.name as region', 'sellers.name as seller',
+                'products.slug', 'products.title', 'products.sold_count', 'products.game_id',
+                'games.title as game_title', 'games.cover_color', 'games.cover_pattern', 'games.type', 'games.released_on',
+                'platforms.name as platform', 'platforms.slug as platform_slug', 'regions.name as region', 'regions.slug as region_slug',
+                'sellers.name as seller', 'sellers.rating as seller_rating', 'sellers.review_count as seller_review_count',
+                'sellers.is_verified as seller_is_verified',
             ])
             ->selectRaw(
                 'EXISTS (SELECT 1 FROM country_region WHERE country_region.region_id = regions.id AND country_code = ?) AS is_usable',

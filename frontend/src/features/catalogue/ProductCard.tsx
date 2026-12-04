@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { mainButton } from '../../components/buttons'
 import { formatPrice } from '../../lib/money'
 import { addToCart } from '../cart/cartStorage'
@@ -12,9 +13,15 @@ export function ProductCard({ product }: { product: ProductCardData }) {
 
   return (
     <article className="flex gap-4 border border-mint bg-card max-sm:p-3 sm:flex-col">
-      <Cover cover={product.cover} className="h-26 w-19 shrink-0 sm:h-60 sm:w-full" />
+      <Link to={`/products/${product.slug}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
+        <Cover cover={product.cover} className="h-26 w-19 sm:h-60 sm:w-full" />
+      </Link>
       <div className="flex flex-1 flex-col gap-1 sm:px-4 sm:pb-4">
-        <h2 className="line-clamp-2 text-xs/[18px] font-extrabold">{product.title}</h2>
+        <h2 className="line-clamp-2 text-xs/[18px] font-extrabold">
+          <Link to={`/products/${product.slug}`} className="hover:text-action">
+            {product.title}
+          </Link>
+        </h2>
         <RegionName region={product.region} />
         <p className="mt-auto pt-2 text-xs font-extrabold">
           From{' '}

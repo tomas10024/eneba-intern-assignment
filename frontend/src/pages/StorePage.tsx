@@ -1,31 +1,98 @@
+import { useCallback, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { Drawer } from '../components/Drawer'
 import { ErrorBox } from '../components/ErrorBox'
-import { Pager } from '../components/Pager'
-import { usePage } from '../components/usePage'
+import { FilterIcon } from '../components/icons'
+import { NumberedPager } from '../components/NumberedPager'
 import { usePageTitle } from '../components/usePageTitle'
+import { ChosenFilters } from '../features/catalogue/ChosenFilters'
+import { FilterPanel } from '../features/catalogue/FilterPanel'
 import { ProductCard } from '../features/catalogue/ProductCard'
-import { useProducts } from '../features/catalogue/useProducts'
+import { chosenCount, clean, setValue, SORTS } from '../features/catalogue/storeQuery'
+import { useFilters, useStoreProducts } from '../features/catalogue/useProducts'
 
 export function StorePage() {
   usePageTitle('Store')
-  const page = usePage()
-  const { data, error, refetch, isPlaceholderData } = useProducts(page)
+  const [params, setParams] = useSearchParams()
+  const [isDrawerOpen, setDrawerOpen] = useState(false)
+  const closeDrawer = useCallback(() => setDrawerOpen(false), [])
+
+  const products = useStoreProducts(clean(params))
+  const filters = useFilters(clean(params, { withSortAndPage: false }))
+  const groups = filters.data?.groups
+  const sort = params.get('sort') ?? 'popular'
+  const chosen = chosenCount(params)
+
+  const change = (next: URLSearchParams) => setParams(next)
+  const panel = <FilterPanel groups={groups} params={params} onChange={change} />
 
   return (
     <>
       <h1 className="mb-6 text-2xl font-extrabold md:text-title">Store</h1>
-      {error && !data && <ErrorBox error={error} onRetry={() => void refetch()} />}
-      {!data && !error && <p role="status">Loading…</p>}
-      {data && (
-        <div className={isPlaceholderData ? 'opacity-60' : ''}>
-          {data.products.length === 0 && <p>Nothing here.</p>}
-          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
-            {data.products.map((product) => (
-              <ProductCard key={product.slug} product={product} />
+      <div className="flex gap-5">
+        <aside aria-label="Filters" className="hidden w-55 shrink-0 lg:block">
+          {panel}
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="flex items-center justify-between gap-4">
+            <p role="status" className="font-semibold">
+              {products.data ? `Results found: ${products.data.total}` : 'Loading…'}
+            </p>
+            <label className="hidden items-center gap-2 text-sm font-semibold lg:flex">
+              Sort by
+              <select value={sort} onChange={(event) => change(setValue(params, 'sort', event.target.value))}
+                className="h-10 cursor-pointer bg-card px-3 font-extrabold">
+                {SORTS.map((one) => (
+                  <option key={one.value} value={one.value}>
+                    {one.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="flex items-center gap-3 overflow-x-auto lg:block">
+            <button type="button" onClick={() => setDrawerOpen(true)}
+              className="flex shrink-0 cursor-pointer items-center gap-2 border border-text px-4 py-2 text-sm font-extrabold lg:hidden">
+              <FilterIcon className="size-4" />
+              Sort and filter{chosen > 0 && <span className="text-action">({chosen})</span>}
+            </button>
+            <ChosenFilters groups={groups} params={params} onChange={change} />
+          </div>
+
+          {products.error && !products.data && <ErrorBox error={products.error} onRetry={() => void products.refetch()} />}
+          {filters.error && !groups && <ErrorBox error={filters.error} onRetry={() => void filters.refetch()} />}
+
+          {products.data && (
+            <div className={products.isPlaceholderData ? 'opacity-60' : ''}>
+              {products.data.products.length === 0 && <p className="py-10 text-center font-semibold">Nothing was found. Try fewer filters.</p>}
+              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:gap-5 xl:grid-cols-4">
+                {products.data.products.map((product) => (
+                  <ProductCard key={product.slug} product={product} />
+                ))}
+              </div>
+              <NumberedPager page={products.data.page} lastPage={products.data.last_page} />
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Drawer title="Sort and filter" isOpen={isDrawerOpen} onClose={closeDrawer}>
+        <fieldset className="border-b border-white/15 pb-4">
+          <legend className="mb-3 font-extrabold">Sort by</legend>
+          <div className="flex flex-col gap-2.5">
+            {SORTS.map((one) => (
+              <label key={one.value} className="flex cursor-pointer items-center gap-2.5 text-sm">
+                <input type="radio" name="sort" value={one.value} checked={sort === one.value}
+                  onChange={() => change(setValue(params, 'sort', one.value))} className="size-4 accent-action" />
+                {one.name}
+              </label>
             ))}
           </div>
-          <Pager page={page} hasMore={data.has_more} />
-        </div>
-      )}
+        </fieldset>
+        <div className="pt-4">{panel}</div>
+      </Drawer>
     </>
   )
 }

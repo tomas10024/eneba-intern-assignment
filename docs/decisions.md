@@ -175,6 +175,26 @@ Decided before building it. The owner took the first option for each.
 |---|---|---|---|
 | 114 | Vercel, Render and Neon stay (decision 11 checked again on 4 December 2026) | Settings are already written, the page from Vercel can say "server is waking up" while Render starts, and none of them asks for a bank card | Render only (blank page for a minute), Render static site (no secret header), Koyeb, Fly.io and Northflank (card), Supabase (paused after a week), Render Postgres (deleted after 30 days) |
 
+## Store page
+
+Decided on 4 December 2026. The owner took the first option for each.
+
+| # | Decision | Why | Instead of |
+|---|---|---|---|
+| 115 | Filter groups: platform, region, genre, type (game, add-on, gift card) and price | Eneba has a type filter, and the type is already stored on every game | Also "Works in Lithuania" (the region filter covers most of it), only the first four |
+| 116 | Each filter group is counted with every other filter except its own | Like Eneba: with Steam chosen, GOG still shows what a click adds, and no choice leads to 0 results | Counting with all filters (other platforms show 0), no counts |
+| 117 | Numbered pages and the number of results, page in the address | Like Eneba, and a link can be shared | Previous and next, "Load more" |
+| 118 | Sorting: most popular, price low to high and high to low, newest and oldest release, name A to Z and Z to A | Eneba's seven | Popularity and price only |
+| 119 | Price filter: "From" and "To" in euros, applied with Enter or when leaving the field | Works for any price, like Eneba | Fixed ranges with counts |
+| 120 | Store address `/store?platform=steam&platform=gog&genre=rpg&price_from=5&sort=price_asc&page=2`. Options of one group are joined with "or", groups with "and" | Readable and shareable | |
+| 121 | Product address `/products/{slug}` | Eneba's `/{slug}` could clash with `/cart` and `/orders` | Eneba's address |
+| 122 | Sold out products are hidden from the store. Their product page still opens and says "Sold out" | The store shows only what can be bought, old links still work | Shown at the end |
+| 123 | On an offer row "Add to cart" adds that seller's offer, "Buy now" adds it and opens the cart | The buyer gets the seller they chose | |
+| 124 | On a phone filters and sorting are in a "Sort and filter" drawer | Eneba's phone layout | |
+| 125 | Search text `q` joins the store in the search step | Search is its own deep feature | Now |
+| 126 | Offers as on Eneba: the featured offer is the cheapest one of a verified seller ("Verified by Ameba"), the second recommended one is from the best rated seller, then "N other offers" cheapest first, 3 shown and "Load more offers". Seller ratings go from 0 to 10 with two decimals, like "9.87 Superb". The card keeps the cheapest price | The same logic and look as Eneba. "Verified" is invented seed data | Ratings 0 to 5 shown as stars, cheapest offer first without recommended ones (Q4) |
+| 127 | The product page has every part of Eneba's page, in its order. Missing details (system requirements, languages, publisher, game rating) are invented in the seed data and do not have to be correct | As close to Eneba's look as possible. Wishlist, reviews, Trustpilot and cashback stay out (decision 2) | Only the parts our data could fill, the same without "Gamers also viewed" (Q5) |
+
 ## Documents
 
 | # | Decision | Why | Instead of |
@@ -220,7 +240,15 @@ Small choices made by AI during a build step. The project owner can change any o
 | B29 | Checkout code was broken on purpose in 36 ways, one at a time | Shows that the tests really check it. 33 are noticed. The other 3 are second safeguards behind another check: the count when reserving, the status when releasing, the order status when revealing. Four gaps were found and got a test, one of them: a key asked for through another paid order | Trusting green tests |
 | B30 | Render fills an empty database when it starts | Render's free plan has no console, and seeding from another computer would need the production key secret there. A filled database adds nothing (B5) and costs one query | Seeding from the own computer |
 | B31 | `package.json` asks for Node 24 | Vercel then builds with the same Node as locally | Vercel's default |
+| B32 | Invented product details come from one class, `ProductDetails`, used by the seeders and by the migration that added the columns. The values follow from the game's name, so every run gives the same ones | The public store already had data, and an empty database must get the same details | A separate command to run on Render, which has no console |
+| B33 | Languages, "works on" and activation steps are text lists on their row. System requirements are one JSON value per game | They are only shown, never filtered | Separate tables |
+| B34 | Repeated names like `platform=steam&platform=gog` are read from the raw address | PHP keeps only the last one | `platform[]=steam`, commas |
+| B35 | Filter groups in Eneba's order and names: Price range (EUR), Product type, Platforms, Genres, Regions. 8 options, then "N more". Options with 0 products are hidden unless chosen | Same look as Eneba, and no click leads to nothing | Our order |
+| B36 | Rating words: from 9.7 "Superb", from 9 "Excellent", from 8 "Very good", from 7 "Good", below "Fair" | Matches Eneba's examples (9.60 Excellent, 9.76 Superb) | Numbers only |
+| B37 | Without a verified seller in stock, the cheapest offer is featured. Equal ratings go to more reviews, then the cheaper offer | The box at the top always has an offer when one can be bought | Empty box |
+| B38 | "Gamers also viewed" shows popular products of other games with a shared genre, gift cards show other gift cards | Real view history comes with the home page | Empty until then |
+| B39 | The fourth fact says "Refund if not delivered", not Eneba's "Instant refunds" | We refund only when a key cannot be delivered (scope 5), so Eneba's promise would be untrue | Copying it |
 
 ## Not decided yet
 
-Nothing. Q2 was answered by decision 104, Q3 by decisions 99 to 113.
+Nothing. Q2 was answered by decision 104, Q3 by decisions 99 to 113, Q4 by 126, Q5 by 127.

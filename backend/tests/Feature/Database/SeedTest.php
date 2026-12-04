@@ -23,10 +23,22 @@ class SeedTest extends TestCase
         $this->assertRegions();
         $this->assertKeysAreEncryptedAndFake();
         $this->assertSearchTextIsReady();
+        $this->assertProductPageDetails();
 
         // A second run must not add anything.
         $this->seed(DatabaseSeeder::class);
         $this->assertCounts();
+    }
+
+    public function test_the_migration_fills_details_of_a_store_that_already_has_data(): void
+    {
+        // The public store was filled before the product page details existed.
+        $this->seed(DatabaseSeeder::class);
+        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        $this->assertSame('4.9', DB::table('sellers')->where('name', 'Keyharbour')->value('rating'));
+
+        $this->artisan('migrate')->assertSuccessful();
+        $this->assertProductPageDetails();
     }
 
     public function test_every_run_gives_the_same_store(): void
@@ -123,6 +135,24 @@ class SeedTest extends TestCase
         $this->assertTrue(DB::table('game_aliases')->where('normalized', 'gta 5')->exists());
         $this->assertTrue(DB::table('products')
             ->whereRaw("to_tsvector('simple', search_text) @@ plainto_tsquery('simple', ?)", ['elden ring steam fromsoftware'])->exists());
+    }
+
+    private function assertProductPageDetails(): void
+    {
+        $this->assertSame('9.87', DB::table('sellers')->where('name', 'Keyharbour')->value('rating'));
+        $this->assertSame(6, DB::table('sellers')->where('is_verified', true)->count());
+        $this->assertSame(0, DB::table('platforms')->where('works_on', '{}')->orWhere('activation_steps', '{}')->orWhereNull('notice')->count());
+
+        $games = DB::table('games')->where('type', '<>', 'gift_card');
+        $this->assertSame(0, (clone $games)->where(fn ($game) => $game->whereNull('publisher')->orWhere('languages', '{}')->orWhereNull('rating'))->count());
+        $this->assertSame(0, DB::table('games')->whereNull('rating')->count());
+        $this->assertSame('Rockstar Games', DB::table('games')->where('title', 'Grand Theft Auto V')->value('publisher'));
+
+        // Only games with a computer platform have system requirements.
+        $this->assertNull(DB::table('games')->where('title', 'Gran Turismo 7')->value('system_requirements'));
+        $requirements = json_decode(DB::table('games')->where('title', 'Elden Ring')->value('system_requirements'), true);
+        $this->assertEqualsCanonicalizing(['system', 'processor', 'memory', 'graphics', 'storage'], array_keys($requirements['minimum']));
+        $this->assertSame('16 GB RAM', $requirements['recommended']['memory']);
     }
 
     private function fingerprint(): string

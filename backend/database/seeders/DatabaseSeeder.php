@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
         // All or nothing, so a failed run never leaves half a store.
         DB::transaction(function (): void {
             $this->call([CatalogueSeeder::class, OfferSeeder::class, HomeSeeder::class]);
+            app(ProductDetails::class)->fill();
         });
 
         // Fresh statistics. Without them Postgres can choose a slow way until it collects its own.

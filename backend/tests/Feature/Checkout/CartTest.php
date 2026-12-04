@@ -69,7 +69,7 @@ class CartTest extends CheckoutTestCase
         $this->addKeys(3, 1);
         DB::table('products')->where('id', 2)->update(['sold_count' => 5]);
 
-        $products = $this->getJson('/api/products')->assertOk()->assertJsonPath('has_more', false)->json('products');
+        $products = $this->getJson('/api/products')->assertOk()->assertJsonPath('total', 2)->json('products');
         $this->assertSame(['other' => 3, 'game' => 2], array_combine(array_column($products, 'slug'), array_map(fn ($product) => $product['offer']['id'], $products)));
 
         $this->addKeys(1, 1);

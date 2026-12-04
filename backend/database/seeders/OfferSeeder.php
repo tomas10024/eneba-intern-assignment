@@ -46,6 +46,7 @@ class OfferSeeder extends Seeder
             'slug' => Str::slug($seller[0]),
             'rating' => $seller[1],
             'review_count' => $seller[2],
+            'is_verified' => $seller[3],
             'is_active' => $index < count($sellers) - 1,
         ], $sellers, array_keys($sellers)));
 

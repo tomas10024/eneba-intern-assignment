@@ -294,7 +294,7 @@ Real Postgres, not SQLite. Parallel tests use separate processes with their own 
 
 **Friday**
 1. Deploy early with the minimal flow
-2. Full store page (filters, sorting, search) and product page
+2. Full store page (filters, counts, sorting, pages) and product page (done)
 3. Search
 4. Homepage blocks
 

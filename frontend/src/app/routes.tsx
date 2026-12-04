@@ -8,6 +8,7 @@ import { EmptyPage } from '../pages/EmptyPage'
 import { OrderPage } from '../pages/OrderPage'
 import { OrdersPage } from '../pages/OrdersPage'
 import { PayPage } from '../pages/PayPage'
+import { ProductPage } from '../pages/ProductPage'
 import { RegisterPage } from '../pages/RegisterPage'
 import { SignInPage } from '../pages/SignInPage'
 import { StorePage } from '../pages/StorePage'
@@ -25,7 +26,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <EmptyPage title="Home" /> },
       { path: 'store', element: <StorePage /> },
-      { path: 'products/:slug', element: <EmptyPage title="Product" /> },
+      { path: 'products/:slug', element: <ProductPage /> },
       { path: 'cart', element: <CartPage /> },
       {
         element: <RequireUser />,

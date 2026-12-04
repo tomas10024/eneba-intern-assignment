@@ -86,6 +86,23 @@ Titles use weight 700 on Eneba, but the browser shows 800 because 700 is not loa
 - **Product facts:** four items with icons (region, platform, digital key, refunds), then "Works on"
 - **Search suggestions:** dark layer over the page; up to 5 text suggestions, then products with cover, title and price, then "Show all 219 results"
 
+## Product page
+
+Studied on 4 December 2026 on "Cyberpunk 2077 GOG Key GLOBAL" (18 offers).
+
+From top to bottom:
+1. **Breadcrumb:** Store, Categories, type, "GOG Games", product
+2. **Top:** cover on the left; title, wishlist button and Trustpilot rating next to it; offer box on the right
+3. **Offer box:** "Featured offer", old price and discount, price, "Price is not final", cashback, "Buy now", cart button, "+17 offers from €23.30" (the cheapest). Below it "Safe checkout" badges
+4. **Facts with icons:** region ("Global, can be activated in Lietuva", "Check region restrictions"), platform ("Activate/redeem on GOG.com", "Check activation guide"), "Digital key, instant delivery", "Instant refunds". Then "Works on: Windows" and an important notice per platform
+5. **Recommended offers:** two rows. First "Featured offer, Verified by Eneba" (not the cheapest: 25.09 against 23.30). Second the seller with the highest rating ("Digital Imperium, 9.87 Superb rating")
+6. **"17 other offers":** cheapest first, 3 shown, then "Load 14 more offers". A row: seller name, rating out of 10 with a word ("9.60 Excellent", "9.87 Superb"), old price, discount, price, "Buy now"
+7. **Gamers also viewed:** a row of cards with "Load more"
+8. **Reviews:** count, scores for gameplay, story, graphics, soundtrack, review texts
+9. **Product details:** genre labels, tabs "Description" and "Activation guide", average rating out of 5
+10. **System requirements:** per operating system, minimum and recommended
+11. **Other details:** languages, release date, publisher, developers
+
 ## Sign in and register
 
 Both pages are the same layout with different forms.
