@@ -1,0 +1,48 @@
+import { useState } from 'react'
+import { mainButton } from '../../components/buttons'
+import { formatPrice } from '../../lib/money'
+import { addToCart } from '../cart/cartStorage'
+import { Cover } from './Cover'
+import type { ProductCardData } from './products'
+import { RegionName } from './RegionName'
+
+export function ProductCard({ product }: { product: ProductCardData }) {
+  const { offer } = product
+  const discount = offer.old_price_cents ? Math.round((1 - offer.price_cents / offer.old_price_cents) * 100) : 0
+
+  return (
+    <article className="flex gap-4 border border-mint bg-card max-sm:p-3 sm:flex-col">
+      <Cover cover={product.cover} className="h-26 w-19 shrink-0 sm:h-60 sm:w-full" />
+      <div className="flex flex-1 flex-col gap-1 sm:px-4 sm:pb-4">
+        <h2 className="line-clamp-2 text-xs/[18px] font-extrabold">{product.title}</h2>
+        <RegionName region={product.region} />
+        <p className="mt-auto pt-2 text-xs font-extrabold">
+          From{' '}
+          {offer.old_price_cents && (
+            <>
+              <s className="text-muted">{formatPrice(offer.old_price_cents)}</s>{' '}
+              <span className="text-discount">-{discount}%</span>
+            </>
+          )}
+        </p>
+        <p className="text-price font-extrabold">{formatPrice(offer.price_cents)}</p>
+        <AddToCartButton offerId={offer.id} title={product.title} />
+      </div>
+    </article>
+  )
+}
+
+function AddToCartButton({ offerId, title }: { offerId: number; title: string }) {
+  const [message, setMessage] = useState('')
+
+  return (
+    <>
+      <button type="button" aria-label={`Add to cart: ${title}`} className={`${mainButton} mt-2`} onClick={() => setMessage(addToCart(offerId))}>
+        Add to cart
+      </button>
+      <p role="status" className="min-h-4 text-xs font-semibold text-soft">
+        {message}
+      </p>
+    </>
+  )
+}

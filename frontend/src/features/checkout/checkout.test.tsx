@@ -1,0 +1,326 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { fakeServer, openPage, problem } from '../../test/fakeServer'
+import { clearCart, getCart, setQuantity } from '../cart/cartStorage'
+import { awaitOrder, forgetCheckout } from './checkoutStorage'
+import type { Order } from './orders'
+
+const product = {
+  slug: 'game',
+  title: 'Game EUROPE',
+  platform: 'Steam',
+  region: { name: 'Europe', is_usable: true },
+  cover: { title: 'Game', color: '#112233', pattern: 'dots' },
+}
+const line = { offer_id: 1, quantity: 1, status: 'ok', available: 5, product, seller: 'Anna', price_cents: 1000, next_offer: null }
+const cart = (lines: object[] = [line], total = 1000) => ({ lines, total_cents: total, can_be_bought: lines.every((one) => (one as typeof line).status === 'ok') })
+
+const order = (changes: Partial<Order> = {}): Order => ({
+  id: 'order-1',
+  status: 'pending',
+  close_reason: null,
+  total_cents: 1000,
+  created_at: '2026-12-03T10:00:00Z',
+  seconds_left: 600,
+  payment_session_id: 'session-1',
+  titles: ['Game EUROPE'],
+  items: [{ offer_id: 1, title: 'Game EUROPE', product_slug: 'game', seller: 'Anna', quantity: 1, unit_price_cents: 1000, key_ids: [] }],
+  ...changes,
+})
+const fulfilled = () => order({ status: 'fulfilled', seconds_left: 0, payment_session_id: null, items: [{ ...order().items[0], key_ids: ['key-1'] }] })
+const payment = (changes: object = {}) => ({ status: 'open', amount_cents: 1000, is_answering: true, order: order(), ...changes })
+
+let server: ReturnType<typeof fakeServer>
+
+beforeEach(() => {
+  clearCart()
+  forgetCheckout()
+  server = fakeServer({
+    'GET /user': () => Response.json({ email: 'buyer@example.com' }),
+    'POST /cart/validate': () => Response.json(cart()),
+    'POST /orders': () => Response.json(order(), { status: 201 }),
+    'GET /orders/order-1': () => Response.json(order()),
+    'POST /orders/order-1/check-payment': () => Response.json(order()),
+    'GET /simulated-payments/session-1': () => Response.json(payment()),
+  })
+})
+
+const heading = (name: string) => screen.findByRole('heading', { name })
+const button = (name: string | RegExp) => screen.findByRole('button', { name })
+
+async function pressContinue() {
+  expect(await screen.findByRole('radio', { name: /Simulated payment/ })).toBeChecked()
+  const next = await button('Continue')
+  await waitFor(() => expect(next).toBeEnabled())
+  await userEvent.click(next)
+}
+
+test('the whole way: cart, payment, key', async () => {
+  server.answers['POST /simulated-payments/session-1/complete'] = () => Response.json(payment({ status: 'complete', order: fulfilled() }))
+  server.answers['POST /orders/order-1/keys/key-1/reveal'] = () => Response.json({ code: 'FAKE-1234' })
+  setQuantity(1, 1)
+  setQuantity(2, 1)
+  const { client, router } = openPage('/cart')
+
+  await userEvent.click(await screen.findByRole('link', { name: 'Proceed to checkout' }))
+  await pressContinue()
+
+  await heading('Simulated payment')
+  const sent = server.to('POST', '/orders')[0].body!
+  expect(sent.items).toEqual([{ offer_id: 1, quantity: 1 }, { offer_id: 2, quantity: 1 }])
+  expect(sent.shown_total_cents).toBe(1000)
+  expect(sent.idempotency_key).toMatch(/^[0-9a-f-]{36}$/)
+
+  // A game added meanwhile must stay in the cart.
+  act(() => setQuantity(3, 1))
+  server.answers['POST /orders/order-1/check-payment'] = () => Response.json(fulfilled())
+  server.answers['GET /orders/order-1'] = () => Response.json(fulfilled())
+  await userEvent.click(await button('Pay €10.00'))
+
+  await heading('Get your product')
+  expect(router.state.location.pathname).toBe('/orders/order-1')
+  expect(getCart()).toEqual([{ offerId: 2, quantity: 1 }, { offerId: 3, quantity: 1 }])
+
+  expect(screen.queryByText('FAKE-1234')).not.toBeInTheDocument()
+  await userEvent.click(await button('Reveal key'))
+  await screen.findByText('FAKE-1234')
+
+  // The code is nowhere else.
+  const caches = JSON.stringify([client.getQueryCache().getAll().map((query) => query.state), client.getMutationCache().getAll().map((mutation) => mutation.state)])
+  expect(caches).not.toContain('FAKE-1234')
+  expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('FAKE-1234')
+
+  await act(() => router.navigate('/orders/order-1?again'))
+  await act(() => router.navigate('/store').catch(() => {}))
+  expect(screen.queryByText('FAKE-1234')).not.toBeInTheDocument()
+})
+
+test('the cart check asks for no token, so a guest gets no session', async () => {
+  document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+  setQuantity(1, 1)
+  openPage('/cart')
+  await screen.findByText('Game EUROPE')
+  expect(server.calls.map((call) => call.path)).not.toContain('/sanctum/csrf-cookie')
+})
+
+test('a double click sends one order', async () => {
+  let answer!: (response: Response) => void
+  server.answers['POST /orders'] = () => new Promise((resolve) => (answer = resolve))
+  setQuantity(1, 1)
+  openPage('/checkout')
+  await pressContinue()
+  expect(await button('Reserving your keys…')).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Reserving your keys…' }))
+  await act(async () => answer(Response.json(order())))
+
+  await heading('Simulated payment')
+  expect(server.to('POST', '/orders')).toHaveLength(1)
+})
+
+test('after a lost answer the same key is sent again', async () => {
+  server.answers['POST /orders'] = () => Promise.reject(new TypeError('Failed to fetch'))
+  setQuantity(1, 1)
+  openPage('/checkout')
+  await pressContinue()
+  expect(await screen.findByRole('alert')).toHaveTextContent('cannot be reached')
+
+  server.answers['POST /orders'] = () => Response.json(order())
+  await userEvent.click(await button('Continue'))
+  await heading('Simulated payment')
+  const [first, second] = server.to('POST', '/orders')
+  expect(second.body!.idempotency_key).toBe(first.body!.idempotency_key)
+})
+
+test('a changed price is shown and must be confirmed', async () => {
+  server.answers['POST /orders'] = () => problem(409, { reason: 'cart_changed', message: 'A price has changed. Please check the new total.' })
+  setQuantity(1, 1)
+  openPage('/checkout')
+  await screen.findByText('€10.00', { selector: '.text-offer-price' })
+  server.answers['POST /cart/validate'] = () => Response.json(cart([{ ...line, price_cents: 1200 }], 1200))
+  await pressContinue()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('A price has changed')
+  await screen.findByText('€12.00', { selector: '.text-offer-price' })
+  expect(server.to('POST', '/orders')).toHaveLength(1)
+
+  server.answers['POST /orders'] = () => Response.json(order({ total_cents: 1200 }))
+  await userEvent.click(await button('Continue'))
+  await heading('Simulated payment')
+  expect(server.to('POST', '/orders')[1].body!.shown_total_cents).toBe(1200)
+})
+
+test('an ended attempt is started again with a new key, once', async () => {
+  server.answers['POST /orders'] = () => problem(409, { reason: 'order_ended', message: 'The reservation has ended.' })
+  setQuantity(1, 1)
+  openPage('/checkout')
+  await pressContinue()
+
+  await screen.findByRole('alert')
+  const keys = server.to('POST', '/orders').map((call) => call.body!.idempotency_key)
+  expect(keys).toHaveLength(2)
+  expect(keys[0]).not.toBe(keys[1])
+})
+
+test('an attempt that another tab already finished does not swallow a new purchase', async () => {
+  // The old order was settled in another tab, so it is not awaited any more.
+  let first = true
+  server.answers['POST /orders'] = () => {
+    const answer = first ? fulfilled() : order({ id: 'order-2', payment_session_id: 'session-1' })
+    first = false
+    return Response.json(answer)
+  }
+  setQuantity(1, 1)
+  openPage('/checkout')
+  await pressContinue()
+
+  await heading('Simulated payment')
+  expect(server.to('POST', '/orders')).toHaveLength(2)
+  expect(getCart()).toEqual([{ offerId: 1, quantity: 1 }])
+})
+
+test('a paid old order stops the checkout and is linked', async () => {
+  server.answers['POST /orders'] = () => problem(409, { reason: 'old_order_paid', message: 'Your previous order was already paid.', order_id: 'order-0' })
+  setQuantity(1, 1)
+  openPage('/checkout')
+  await pressContinue()
+
+  expect(await screen.findByRole('link', { name: 'Open that order' })).toHaveAttribute('href', '/orders/order-0')
+  expect(getCart()).toHaveLength(1)
+})
+
+test('sold out offers block the checkout and another seller can be taken', async () => {
+  server.answers['POST /cart/validate'] = (call) =>
+    Response.json(
+      (call.body!.items as { offer_id: number }[])[0].offer_id === 1
+        ? cart([{ ...line, status: 'sold_out', available: 0, next_offer: { offer_id: 2, price_cents: 1200, seller: 'Bob' } }], 0)
+        : cart([{ ...line, offer_id: 2, seller: 'Bob', price_cents: 1200 }], 1200),
+    )
+  setQuantity(1, 1)
+  openPage('/cart')
+  await screen.findByText(/Sold out/)
+  expect(screen.getByRole('button', { name: 'Proceed to checkout' })).toBeDisabled()
+
+  await userEvent.click(await button('Buy from Bob for €12.00'))
+  expect(getCart()).toEqual([{ offerId: 2, quantity: 1 }])
+  await screen.findByRole('link', { name: 'Proceed to checkout' })
+})
+
+test('a region the buyer cannot use is said in words', async () => {
+  server.answers['POST /cart/validate'] = () => Response.json(cart([{ ...line, product: { ...product, region: { name: 'United States', is_usable: false } } }]))
+  setQuantity(1, 1)
+  openPage('/checkout')
+  const summary = await screen.findByRole('region', { name: 'Order summary' })
+  expect(await within(summary).findByText(/not for Lithuania/)).toBeInTheDocument()
+})
+
+test('a declined card keeps the payment open', async () => {
+  server.answers['POST /simulated-payments/session-1/complete'] = () => problem(402, { reason: 'declined', message: 'The card was declined.' })
+  openPage('/pay/session-1')
+  await userEvent.click(await button('Card declined'))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('declined')
+  expect(await button('Pay €10.00')).toBeEnabled()
+})
+
+test('a later webhook keeps the page open with two ways to finish', async () => {
+  server.answers['POST /simulated-payments/session-1/complete'] = () => Response.json(payment({ status: 'complete' }))
+  server.answers['POST /simulated-payments/session-1/webhook'] = () => Response.json(payment({ status: 'complete', order: fulfilled() }))
+  openPage('/pay/session-1')
+  await userEvent.click(await button('Pay, webhook later'))
+
+  await button('Return to order')
+  expect(server.to('POST', '/simulated-payments/session-1/complete')[0].body).toEqual({ outcome: 'webhook_later' })
+  server.answers['GET /orders/order-1'] = () => Response.json(fulfilled())
+  await userEvent.click(await button('Send webhook'))
+  await heading('Get your product')
+})
+
+test('returning checks a few times with growing pauses, then stops', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    openPage({ pathname: '/orders/order-1', state: { returned: true } })
+    await screen.findByText(/Waiting for payment/)
+    const checks = () => server.to('POST', '/orders/order-1/check-payment').length
+
+    await waitFor(() => expect(checks()).toBe(1))
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
+    expect(checks()).toBe(4)
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(checks()).toBe(4)
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('the end of the countdown asks the server', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    server.answers['GET /orders/order-1'] = () => Response.json(order({ seconds_left: 5 }))
+    server.answers['POST /orders/order-1/check-payment'] = () => Response.json(order({ seconds_left: 5 }))
+    openPage('/orders/order-1')
+    await screen.findByText(/reserved for 0:0/)
+    server.answers['POST /orders/order-1/check-payment'] = () => Response.json(order({ status: 'expired', seconds_left: 0 }))
+    await act(() => vi.advanceTimersByTimeAsync(7000))
+
+    await screen.findByText(/reservation ended before payment/)
+    expect(screen.getByRole('link', { name: 'Go to cart' })).toBeInTheDocument()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('cancelling keeps the cart', async () => {
+  server.answers['POST /orders/order-1/cancel'] = () => Response.json(order({ status: 'cancelled', close_reason: 'buyer_cancelled', seconds_left: 0 }))
+  setQuantity(1, 1)
+  awaitOrder('order-1')
+  openPage('/orders/order-1')
+  await userEvent.click(await button('Cancel order'))
+
+  await screen.findByText(/You cancelled this order/)
+  expect(getCart()).toEqual([{ offerId: 1, quantity: 1 }])
+})
+
+test('signing out on another account in another tab hides a revealed key', async () => {
+  server.answers['GET /orders/order-1'] = () => Response.json(fulfilled())
+  server.answers['POST /orders/order-1/keys/key-1/reveal'] = () => Response.json({ code: 'FAKE-1234' })
+  const { client } = openPage('/orders/order-1')
+  await userEvent.click(await button('Reveal key'))
+  await screen.findByText('FAKE-1234')
+
+  server.answers['GET /user'] = () => Response.json({ email: 'other@example.com' })
+  server.answers['GET /orders/order-1'] = () => problem(404, { message: 'This was not found.' })
+  await act(() => client.refetchQueries({ queryKey: ['user'] }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('not found')
+  expect(screen.queryByText('FAKE-1234')).not.toBeInTheDocument()
+})
+
+test('a failed reveal can be tried again', async () => {
+  server.answers['GET /orders/order-1'] = () => Response.json(fulfilled())
+  server.answers['POST /orders/order-1/keys/key-1/reveal'] = () => problem(429, { message: 'Too Many Attempts.' })
+  openPage('/orders/order-1')
+  await userEvent.click(await button('Reveal key'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Too Many')
+  expect(await button('Reveal key')).toBeEnabled()
+})
+
+test('the store adds to the cart and the header counts', async () => {
+  server.answers['GET /products?page=1'] = () =>
+    Response.json({ products: [{ ...product, offer: { id: 4, seller: 'Anna', price_cents: 1000, old_price_cents: 2000 } }], has_more: true })
+  openPage('/store')
+  await userEvent.click(await button('Add to cart: Game EUROPE'))
+
+  expect(getCart()).toEqual([{ offerId: 4, quantity: 1 }])
+  expect(screen.getByRole('link', { name: 'Cart, 1 product' })).toBeInTheDocument()
+  expect(screen.getByText('-50%')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/store?page=2')
+})
+
+test('the order list shows every order and its status', async () => {
+  server.answers['GET /orders?page=1'] = () => Response.json({ orders: [order(), { ...order(), id: 'order-2', status: 'refunded' }], has_more: false })
+  openPage('/orders')
+  expect(await screen.findByText('Waiting for payment')).toBeInTheDocument()
+  expect(screen.getByText('Refunded')).toBeInTheDocument()
+})

@@ -30,6 +30,7 @@
         <env name="DB_DIRECT_URL" value="" force="true"/>
         <!-- Only for tests: the text "test-only-secret-32-bytes-long!!". -->
         <env name="GAME_KEY_SECRET" value="base64:dGVzdC1vbmx5LXNlY3JldC0zMi1ieXRlcy1sb25nISE=" force="true"/>
+        <env name="SIMULATED_PAYMENT_SECRET" value="base64:dGVzdC1vbmx5LXNlY3JldC0zMi1ieXRlcy1sb25nISE=" force="true"/>
         <env name="ORIGIN_SECRET" value="" force="true"/>
         <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost:5173" force="true"/>
         <env name="MAIL_MAILER" value="array"/>

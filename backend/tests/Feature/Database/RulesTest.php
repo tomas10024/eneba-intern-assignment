@@ -102,6 +102,9 @@ class RulesTest extends TestCase
             'K4 sold key without a time' => ["UPDATE game_keys SET status = 'sold' WHERE id = 1", 'key_status_matches'],
             'K5 key of another offer' => ["UPDATE game_keys SET status = 'reserved', order_item_id = 1 WHERE id = 2", 'game_keys_order_item_id_offer_id_fkey'],
             'K5 key moved to another offer' => ['UPDATE game_keys SET offer_id = 2 WHERE id = 1', 'game_keys_order_item_id_offer_id_fkey'],
+            'K6 sold key returned' => [self::sell()."UPDATE game_keys SET status = 'available', order_item_id = NULL, sold_at = NULL WHERE id = 1", 'A sold key never changes'],
+            'K6 sold key with another code' => [self::sell()."UPDATE game_keys SET encrypted_code = 'y' WHERE id = 1", 'A sold key never changes'],
+            'K6 sold key deleted' => [self::sell().'DELETE FROM game_keys WHERE id = 1', 'A sold key never changes'],
             'O1 order without a user' => [self::order(99, 'pending', $b), 'orders_user_id_fkey'],
             'O2 two pending orders' => [self::order(1, 'pending', $b), 'one_open_order_per_user'],
             'O2 pending and closing' => [self::order(1, 'closing', $b, "'time_ran_out'"), 'one_open_order_per_user'],
@@ -246,6 +249,11 @@ class RulesTest extends TestCase
     {
         return 'INSERT INTO orders (user_id, status, idempotency_key, cart_hash, total_cents, reserved_until, payment_provider, payment_session_expires_at, close_reason, closed_at, payment_session_id) '
             ."VALUES ({$user}, '{$status}', {$key}, repeat('a', 64), 100, now(), 'simulated', now(), {$reason}, {$closedAt}, {$session})";
+    }
+
+    private static function sell(): string
+    {
+        return "UPDATE game_keys SET status = 'sold', sold_at = now() WHERE id = 1; ";
     }
 
     private static function product(int $game, string $slug, string $edition = '1'): string

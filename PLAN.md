@@ -114,7 +114,7 @@ How to read: **Database** means a constraint or index makes breaking the rule im
 | K3 | A key has at most one order item. There is one place for it, so it cannot be sold twice | Database |
 | K4 | `available`: no order item. `reserved`: has an order item. `sold`: has an order item and a sold time | Database |
 | K5 | The key and its order item have the same offer | Database |
-| K6 | A sold key never changes status or owner | Code |
+| K6 | A sold key never changes and is never deleted | Database |
 | K7 | Key text is stored only encrypted | Code |
 | K8 | Every reveal is recorded with user, key and time | Code |
 
@@ -154,7 +154,7 @@ How to read: **Database** means a constraint or index makes breaking the rule im
 | U3 | A view belongs to a signed-in user or to a guest ID, never both or neither | Database |
 | U4 | Home blocks have a unique position | Database |
 
-**Locking order** (prevents deadlocks): order, then offers by ID, then keys by ID, then products by ID (for `sold_count`). Never call the payment provider while holding a lock.
+**Locking order** (prevents deadlocks): user, then order, then offers by ID, then keys by ID, then products by ID (for `sold_count`). Never call the payment provider while holding a lock. Waiting for a lock ends after 5 seconds with "busy".
 
 ### Questions the design must answer fast
 
@@ -166,18 +166,18 @@ Each needs an index or a stored value:
 4. Search by title, alias, prefix and similarity
 5. Offers of one product, cheapest first
 6. Orders of one user, newest first
-7. Reservations that ran out
+7. Unfinished orders: reservations that ran out, unfinished payments and refunds
 8. Bestsellers, deals, recently viewed, recommended
 
 ## Checkout
 
-1. The cart is in browser storage and holds offer ID and quantity, never prices. Laravel validates it. "Add to cart" on a card adds the cheapest offer in stock. Quantity changes only in the cart
-2. The browser sends one idempotency key per checkout attempt
-3. "Continue" in the payment step starts the order; "Proceed to checkout" reserves nothing. One transaction creates the order and reserves all keys, or nothing. Offers are locked in ID order, and keys use `FOR UPDATE SKIP LOCKED`
+1. The cart is in browser storage and holds offer ID and quantity, never prices. Laravel validates it. The browser also sends the total it showed; if it differs, nothing is reserved. "Add to cart" on a card adds the cheapest offer in stock. Quantity changes only in the cart
+2. The browser sends one idempotency key per checkout attempt, kept in the tab's storage until the order ends
+3. "Continue" in the payment step starts the order; "Proceed to checkout" reserves nothing. One transaction locks the user, then the offers in ID order, creates the order and reserves all keys, or nothing. Keys are taken without `SKIP LOCKED`, because their offer is already locked
 4. After the commit, create the payment session (30-minute expiry as a backup) with a provider idempotency key
-5. The webhook and the return page call the same function: check with the provider, save `paid`, mark keys `sold`, save `fulfilled`
+5. The webhook and the return page call the same function: check with the provider and save `paid` in one transaction, then mark keys `sold` and save `fulfilled` in a second one
 6. The order page shows "Reveal key". Each reveal is logged
-7. The cart is cleared only after payment
+7. After payment the cart loses only what this order bought, once
 
 **Order statuses**
 ```
@@ -192,22 +192,22 @@ refund_pending -> refunded
 
 **Releasing keys**
 - Reservation lasts 10 minutes for every product
-- Triggered when the countdown ends, the buyer cancels, or another buyer needs the key
+- Triggered when the countdown ends, the buyer cancels, or another buyer needs the key. Also up to 3 overdue or stuck orders are continued after a store, cart or order answer was sent
 - Set `closing`, then ask the provider to expire the session outside any database transaction
 - Provider confirms expired: release the keys. Provider says complete: check that it is paid and fulfil
 - Provider does not answer: keep the keys reserved and retry on the next trigger
-- Simulated provider: nothing expires a session from outside, so the next order page visit or the next buyer also triggers release. An idle key may stay reserved, but is never sold twice
+- Simulated provider: nothing expires a session from outside, so any visitor's request triggers release. An idle key may stay reserved, but is never sold twice
 - Stripe, if added: it expires the session after 30 minutes and its webhook releases the keys
 - A declined card releases nothing; the buyer can retry
 - Crash before the session ID is saved: repeat the call with the same idempotency key and the same expiry
 
 **Other rules**
-- Same cart with an open order: resume it. Different cart: close the old order, then create a new one
+- Same cart with an open order: resume it. Different cart: close the old order, then create a new one. If the old order turns out paid or the provider does not answer, stop and show the old order
 - Back from the payment page: the reservation stays, with "Continue payment" and "Cancel"
 - Price changed or offer sold out: show it, suggest the next offer, require confirmation
 - With Stripe: cards only, minimum total 0.50 euro
 - At most 5 of one offer and 10 keys per order
-- Refunds use an idempotency key; unfinished ones retry on webhooks and order page visits
+- Refunds use an idempotency key; unfinished ones retry on webhooks, order page visits and after other visitors' requests
 - A late payment first reserves free keys, then sells them in the same transaction. The old keys may belong to someone else
 
 **Region check:** the buyer's country is fixed to Lithuania. Usable is shown in green, not usable in pink with a warning. It depends only on the region: each region contains a list of countries, and Global contains all. Eneba's own lists differ per product without a clear pattern, so we deliberately keep it simpler
@@ -215,7 +215,8 @@ refund_pending -> refunded
 ## Simulated payment
 
 - A session leaves `open` through one atomic update, so it can never be both paid and expired
-- Outcome buttons: pay, decline, pay with a delayed webhook, webhook sent twice, provider unavailable. No card fields
+- Outcome buttons: pay, decline, pay with a delayed webhook, webhook sent twice, provider unavailable (1 minute). No card fields
+- After "Pay, webhook later" the page stays open with "Send webhook" and "Return to order"
 - Only the order's owner can complete its session; the order becomes paid only through the payment check
 - The signed webhook payload is passed directly to the webhook handler, because Laravel calling its own address on a small instance can block. The web address is tested separately
 - `late_payment` is reached only through a deliberate test
@@ -242,8 +243,8 @@ refund_pending -> refunded
 | Cart | `POST /api/cart/validate` |
 | Login | `POST /api/register`, `/api/login`, `/api/logout`, `GET /api/user` (email only) |
 | Orders | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}` |
-| Order actions | `POST /api/orders/{id}/check-payment`, `/cancel`, `/keys/{key}/reveal` |
-| Payment | `POST /api/payments/{provider}/webhook`; `GET /api/simulated-payments/{session}`, `POST /api/simulated-payments/{session}/complete` |
+| Order actions | `POST /api/orders/{id}/check-payment`, `/open-payment`, `/cancel`, `/keys/{key}/reveal` |
+| Payment | `POST /api/payments/{provider}/webhook`; `GET /api/simulated-payments/{session}`, `POST /api/simulated-payments/{session}/complete`, `/webhook` |
 | Health | `GET /api/health` (no database call) |
 
 ## Security
@@ -253,12 +254,14 @@ refund_pending -> refunded
 - Key responses use `no-store`; keys never reach logs
 - Sanctum cookies: HTTP-only, secure, `SameSite=Lax`
 - Vercel adds a secret header to forwarded requests; Laravel trusts visitor addresses only with it. The webhook uses the provider's signature instead
-- Every personal address is in the `visitor` group with a session and the request forgery check. Catalogue and search have none
+- Every personal address is in the `visitor` group with a session and the request forgery check. Catalogue, search and the cart check have none
 - The session ID changes on sign in and register. Sign out deletes the session
 - Passwords: bcrypt cost 10, 8 characters to 72 bytes, not the email, not common
 - Sign in gives the same answer and takes similar time for a known and an unknown email
 - Sign in limits: 5 failed per minute per email and address, 20 per minute per address, 30 failed per hour per email. Register: 10 per hour per address. Attempts are counted before the password is checked, so many at once cannot get through
-- Rate limits still to come: search, checkout, reveal, payment check
+- Checkout limits: create order 10 per minute and 30 per hour per user; check payment 30, reveal 30 and simulated payment 20 per minute per user; cart check 60 per minute per address. The webhook has none, its signature is checked first
+- Rate limit still to come: search
+- Webhook signature: time and message hashed with `SIMULATED_PAYMENT_SECRET`, valid for 5 minutes. The message is only a hint, the provider is always asked
 - After sign in, redirect only to internal pages
 - Browser data: one `['user']` entry, personal data under `['me', ...]`, removed when the user changes, also in other tabs
 - Named "Ameba" with its own amoeba SVG logo and a "study project, not affiliated with Eneba" note. Eneba's real name and logo are not used
@@ -266,9 +269,9 @@ refund_pending -> refunded
 
 ## Tests
 
-Done: one test for every database rule, seed data, key encryption, text normalizing, login (sessions, request forgery, limits, return address, browser cache). Still to come:
+Done: one test for every database rule, seed data, key encryption, text normalizing, login (sessions, request forgery, limits, return address, browser cache), and 1 to 8 below. Still to come: 9 and 10.
 
-Real Postgres with separate parallel connections, not SQLite.
+Real Postgres, not SQLite. Parallel tests use separate processes with their own connections, all released at the same moment.
 
 1. 50 buyers, one key: exactly one succeeds
 2. Two carts with the same offers in opposite order: no deadlock
@@ -287,11 +290,11 @@ Real Postgres with separate parallel connections, not SQLite.
 1. Boilerplate, Docker Compose, design values (done)
 2. Database and seed data (done)
 3. Login (done)
-4. Checkout with the simulated provider and parallel tests
+4. Checkout with the simulated provider and parallel tests, with a small store page (done)
 
 **Friday**
 1. Deploy early with the minimal flow
-2. Store and product page
+2. Full store page (filters, sorting, search) and product page
 3. Search
 4. Homepage blocks
 

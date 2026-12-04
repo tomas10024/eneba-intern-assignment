@@ -2,6 +2,7 @@
 
 namespace App\Auth;
 
+use App\Http\VisitorAddress;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class SignInLimiter
 
     public function countSignIn(Request $request, string $email): void
     {
-        $address = $this->address($request);
+        $address = VisitorAddress::of($request);
 
         // Address first: someone who is already refused cannot use up the owner's attempts.
         $this->count("sign-in-address:{$address}", 20, self::MINUTE);
@@ -31,13 +32,13 @@ class SignInLimiter
     /** Only failed attempts count for an email. */
     public function forgetSuccess(Request $request, string $email): void
     {
-        $this->limiter->clear($this->pairKey($this->address($request), $email));
+        $this->limiter->clear($this->pairKey(VisitorAddress::of($request), $email));
         $this->limiter->decrement($this->emailKey($email), self::HOUR);
     }
 
     public function countRegistration(Request $request): void
     {
-        $this->count('register-address:'.$this->address($request), 10, self::HOUR);
+        $this->count('register-address:'.VisitorAddress::of($request), 10, self::HOUR);
     }
 
     private function count(string $key, int $limit, int $seconds): void
@@ -62,13 +63,5 @@ class SignInLimiter
     private function emailKey(string $email): string
     {
         return 'sign-in-email:'.hash('sha256', $email);
-    }
-
-    /** One IPv6 customer has a whole /64 network, so its addresses count together. */
-    private function address(Request $request): string
-    {
-        $bytes = (string) @inet_pton((string) $request->ip());
-
-        return bin2hex(strlen($bytes) === 16 ? substr($bytes, 0, 8) : $bytes);
     }
 }

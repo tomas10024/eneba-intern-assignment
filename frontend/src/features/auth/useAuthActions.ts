@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { clearCart } from '../cart/cartStorage'
+import { forgetCheckout } from '../checkout/checkoutStorage'
 import { AUTH_MUTATION_KEY, setUser, stopPersonalRequests } from './authCache'
 import { announceAuthChange } from './authChannel'
 import type { User } from './useUser'
@@ -44,6 +45,7 @@ export function useSignOut() {
     // Only after the server agreed. Otherwise the page would claim something untrue.
     onSuccess: async () => {
       clearCart()
+      forgetCheckout()
       await setUser(client, null)
       announceAuthChange()
     },

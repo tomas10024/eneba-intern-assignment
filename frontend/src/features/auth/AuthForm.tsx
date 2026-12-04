@@ -1,6 +1,8 @@
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { usePageTitle } from '../../components/usePageTitle'
 import { ApiError } from '../../lib/api'
+import { messageOf } from '../../lib/errors'
 
 type Props = {
   title: string
@@ -22,12 +24,7 @@ export function AuthForm({ title, question, link, button, isPending, error, onSu
     if (error) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [error])
 
-  useEffect(() => {
-    document.title = `${title} | Ameba`
-    return () => {
-      document.title = 'Ameba'
-    }
-  }, [title])
+  usePageTitle(title)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -60,9 +57,4 @@ export function AuthForm({ title, question, link, button, isPending, error, onSu
       </button>
     </form>
   )
-}
-
-function messageOf(error: Error): string {
-  if (error instanceof ApiError && error.status < 500) return error.message
-  return 'The server cannot be reached. Please try again.'
 }

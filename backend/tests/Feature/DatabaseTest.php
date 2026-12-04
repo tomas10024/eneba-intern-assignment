@@ -24,7 +24,7 @@ class DatabaseTest extends TestCase
         $this->assertGreaterThan(0.5, (float) $similarity);
     }
 
-    /** The checkout depends on this: two buyers must never get the same row. */
+    /** ContinueOrders depends on this: two requests must not continue the same order. */
     public function test_two_connections_skip_each_others_locked_rows(): void
     {
         $first = $this->separateConnection();

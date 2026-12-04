@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Middleware\VerifyRequestOrigin;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -33,4 +35,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Waited 5 seconds for a lock (ShortTransaction). Nothing was changed, so trying again is safe.
+        $exceptions->render(fn (QueryException $exception) => $exception->getCode() === '55P03'
+            ? response()->json(['message' => 'Too many buyers at once. Please try again.', 'reason' => 'busy'], 503)
+            : null);
+
+        // Laravel's own text names the model class.
+        $exceptions->render(fn (NotFoundHttpException $exception, Request $request) => $request->is('api/*')
+            ? response()->json(['message' => 'This was not found.'], 404)
+            : null);
     })->create();

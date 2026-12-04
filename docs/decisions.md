@@ -66,7 +66,7 @@ Every decision of this project and why it was made. [PLAN.md](../PLAN.md) says *
 | 37 | One open order per user. Same cart resumes it, a different cart closes it and starts a new one | Smooth, and one person cannot hold everything | Always resume, always replace |
 | 38 | Back from payment keeps the reservation | Accidental clicks are not punished, and opening a page never changes an order | Cancel at once |
 | 39 | At most 5 of one offer and 10 keys per order | Limits holding keys for free | No limit |
-| 40 | Locking order: order, offers, keys, products, each by ID. No provider call while holding a lock | Prevents deadlocks | |
+| 40 | Locking order: order, offers, keys, products, each by ID. No provider call while holding a lock. Extended by 99 and 101 | Prevents deadlocks | |
 
 ## Store, cart and home page
 
@@ -147,6 +147,34 @@ Decided on 3 December 2026. The traps were tried on the real framework first.
 | 97 | `/api/user` returns only the email | The counting ID is not needed and shows how many users exist | ID, name and email |
 | 98 | Limits: sign in 5 failed per minute per email and address, 20 per minute per address, 30 failed per hour per email. Register 10 per hour per address | By email alone a stranger can lock the owner out, by address alone attackers change addresses | One limit |
 
+## Checkout
+
+Decided before building it. The owner took the first option for each.
+
+| # | Decision | Why | Instead of |
+|---|---|---|---|
+| 99 | Offers are locked in ID order, then keys are taken without `SKIP LOCKED` | Exact, and the price cannot change meanwhile. With `SKIP LOCKED` alone a buyer saw 0 keys while another purchase was being undone. Offers sorted by ID: 0 deadlocks, opposite order: 24 | Only `SKIP LOCKED`, or both |
+| 100 | Up to 3 overdue or stuck orders are continued after a store, cart or order answer is sent | A last key with an ended reservation looked sold out, so nobody tried to buy it and it was never released. Also repairs stuck payments and refunds | Outside timer, counting overdue keys as free |
+| 101 | The user's row is locked first when an order starts | Two checkouts of one person run one after another. The unique index stays as a backup | Only the unique index |
+| 102 | Two transactions: first "paid", then keys and "fulfilled" | The payment stays recorded even if delivery fails | One transaction |
+| 103 | The browser sends the total it showed. If it differs, nothing is reserved and the buyer confirms the new one | The cart holds no prices, so the server could not notice a change | Price per line, or only showing it |
+| 104 | "Pay, webhook later" keeps the payment page open with "Send webhook" and "Return to order" | Shows both paths, repeatable, no timer. Answers Q2 | Sent after 30 seconds, or Laravel waiting 10 seconds |
+| 105 | If the old order turns out paid, or the provider does not answer, the new checkout stops and shows the old order | Nobody pays twice by mistake | Continuing with the new order |
+| 106 | One small class per action and one list of allowed status changes | Easy to explain and test | State package, triggers for every change |
+| 107 | The order page checks on return, a few more times with growing pauses, then shows "Check again" | Does not waste the free server | Constant polling, live connection |
+| 108 | After payment the cart loses only what this order bought, once | Clearing everything deletes games added meanwhile | Clearing everything |
+| 109 | The idempotency key stays in the tab's storage until the order ends | Survives reload and a lost answer | Only in memory |
+| 110 | A revealed key is kept only on the open page, never in the shared cache | Gone after leaving or signing out | Cached |
+| 111 | A database trigger: a sold key can never change | Even a mistake in the code cannot sell it again | Code and tests only |
+| 112 | The first store page is small but real: cheapest offers and "Add to cart", no filters | Deploys early and grows into the full page | Backend only, temporary test page |
+| 113 | Limits: create order 10 per minute and 30 per hour per user, check payment 30, reveal 30 and simulated payment 20 per minute per user, cart check 60 per minute per address. Webhook has none, its signature is checked first | Against holding keys for free and guessing | |
+
+## Deployment
+
+| # | Decision | Why | Instead of |
+|---|---|---|---|
+| 114 | Vercel, Render and Neon stay (decision 11 checked again on 4 December 2026) | Settings are already written, the page from Vercel can say "server is waking up" while Render starts, and none of them asks for a bank card | Render only (blank page for a minute), Render static site (no secret header), Koyeb, Fly.io and Northflank (card), Supabase (paused after a week), Render Postgres (deleted after 30 days) |
+
 ## Documents
 
 | # | Decision | Why | Instead of |
@@ -177,9 +205,22 @@ Small choices made by AI during a build step. The project owner can change any o
 | B14 | `RequireUser` keeps the page when a background refresh fails | A short network problem must not hide the orders page | Error page |
 | B15 | The common password list is a small file in the repository | No outside service, enough with the limits | Full leaked password list |
 | B16 | Sign in pages say "Hello, player!" and "Please do not use a password from another site" | Eneba's layout with own text, and honest about being a study project | Eneba's text |
+| B17 | `POST /orders/{id}/open-payment` | If the provider was silent at "Continue", the order has no payment page yet. "Continue payment" asks again | Starting a new order |
+| B18 | Waiting for a lock ends after 5 seconds with "busy" | One stuck request must not block the few threads of the free server | Waiting without end |
+| B19 | The cart check needs no session and no token | It changes nothing. Asking for a token would create a guest session for every visitor | Same as the other POST requests |
+| B20 | The webhook message is only a hint, the provider is always asked | A wrong or old message can never mark an order paid | Trusting the message |
+| B21 | Waiting orders are remembered in the browser's storage, and each is taken out of the cart once | The cart is right also after closing the tab or paying in another one | Only on the order page |
+| B22 | An idempotency key whose order ended elsewhere is replaced once | Otherwise the next purchase would open the old order | Error message |
+| B23 | Covers are drawn with CSS. Small ones have no title | No publishers' artwork, nothing to load. The title is next to it | Image files |
+| B24 | The only payment method is chosen already | One click less. Before, "Continue" was grey without saying why | Buyer chooses from a list of one |
+| B25 | The index on `reserved_until` became one on `updated_at` of all unfinished orders | Continuing orders also needs stuck payments and refunds, in the order they were last tried | Two indexes |
+| B26 | An order that was just worked on is left alone for 30 seconds | A silent provider is not asked by every visitor | Trying every time |
+| B27 | Parallel tests start separate processes, which wait for one lock and then run together | Inside one test transaction nothing is really parallel | Running one after another |
+| B28 | "This was not found." for every missing address | Laravel's own text names the class | Laravel's text |
+| B29 | Checkout code was broken on purpose in 36 ways, one at a time | Shows that the tests really check it. 33 are noticed. The other 3 are second safeguards behind another check: the count when reserving, the status when releasing, the order status when revealing. Four gaps were found and got a test, one of them: a key asked for through another paid order | Trusting green tests |
+| B30 | Render fills an empty database when it starts | Render's free plan has no console, and seeding from another computer would need the production key secret there. A filled database adds nothing (B5) and costs one query | Seeding from the own computer |
+| B31 | `package.json` asks for Node 24 | Vercel then builds with the same Node as locally | Vercel's default |
 
 ## Not decided yet
 
-| # | Question |
-|---|---|
-| Q2 | Without a worker, what sends the webhook after "pay with a delayed webhook"? The owner decided this can wait until checkout |
+Nothing. Q2 was answered by decision 104, Q3 by decisions 99 to 113.

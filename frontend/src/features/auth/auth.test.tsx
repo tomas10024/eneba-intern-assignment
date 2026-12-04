@@ -220,13 +220,13 @@ test('a session that ended sends the visitor to sign in and keeps the cart', asy
 
 test('a failed background check does not throw a known user out', async () => {
   answers['/api/user'] = buyer
-  open('/checkout')
-  await heading('Checkout')
+  open('/orders')
+  await heading('Orders')
   answers['/api/user'] = () => new Response(null, { status: 403 })
   await act(() => client.refetchQueries({ queryKey: USER_KEY }))
 
   expect(client.getQueryState(USER_KEY)?.status).toBe('error')
-  expect(screen.getByRole('heading', { name: 'Checkout' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Orders' })).toBeInTheDocument()
 })
 
 test('a failed first check can be tried again', async () => {

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -116,6 +117,7 @@ class LimitsTest extends TestCase
     public function test_emails_and_addresses_are_not_stored_as_text(): void
     {
         config(['cache.default' => 'database']);
+        $this->app->forgetInstance(RateLimiter::class);
         $this->signIn('wrong');
 
         $keys = DB::table('cache')->pluck('key')->implode(' ');

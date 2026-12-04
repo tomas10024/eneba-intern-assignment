@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { withNext } from './nextPath'
 import { useUser } from './useUser'
@@ -8,7 +9,14 @@ export function RequireUser() {
   const { pathname, search, hash } = useLocation()
 
   // A failed refresh must not throw a known user out of checkout, so the error counts only without data.
-  if (user) return <Outlet />
+  // The key empties the page when another account signs in from another tab, so revealed keys disappear.
+  if (user) {
+    return (
+      <Fragment key={user.email}>
+        <Outlet />
+      </Fragment>
+    )
+  }
   if (user === null) return <Navigate replace to={withNext('/login', pathname + search + hash)} />
   if (!isError) return <p role="status">Loading…</p>
 

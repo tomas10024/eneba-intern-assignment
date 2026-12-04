@@ -2,9 +2,15 @@ import type { RouteObject } from 'react-router'
 import { Layout } from '../components/Layout'
 import { AuthLayout } from '../features/auth/AuthLayout'
 import { RequireUser } from '../features/auth/RequireUser'
+import { CartPage } from '../pages/CartPage'
+import { CheckoutPage } from '../pages/CheckoutPage'
 import { EmptyPage } from '../pages/EmptyPage'
+import { OrderPage } from '../pages/OrderPage'
+import { OrdersPage } from '../pages/OrdersPage'
+import { PayPage } from '../pages/PayPage'
 import { RegisterPage } from '../pages/RegisterPage'
 import { SignInPage } from '../pages/SignInPage'
+import { StorePage } from '../pages/StorePage'
 
 export const routes: RouteObject[] = [
   {
@@ -18,16 +24,16 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { index: true, element: <EmptyPage title="Home" /> },
-      { path: 'store', element: <EmptyPage title="Store" /> },
+      { path: 'store', element: <StorePage /> },
       { path: 'products/:slug', element: <EmptyPage title="Product" /> },
-      { path: 'cart', element: <EmptyPage title="Cart" /> },
+      { path: 'cart', element: <CartPage /> },
       {
         element: <RequireUser />,
         children: [
-          { path: 'checkout', element: <EmptyPage title="Checkout" /> },
-          { path: 'orders', element: <EmptyPage title="Orders" /> },
-          { path: 'orders/:id', element: <EmptyPage title="Order" /> },
-          { path: 'pay/:session', element: <EmptyPage title="Payment" /> },
+          { path: 'checkout', element: <CheckoutPage /> },
+          { path: 'orders', element: <OrdersPage /> },
+          { path: 'orders/:id', element: <OrderPage /> },
+          { path: 'pay/:session', element: <PayPage /> },
         ],
       },
       { path: '*', element: <EmptyPage title="Page not found" /> },
