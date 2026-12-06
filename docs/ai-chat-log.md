@@ -5446,3 +5446,507 @@ The messages after this summary are the most recent messages from before compact
 **AI:** 421 backend tests pass, coverage still 99.9 %. Updating the count, then regenerating and scanning the chat log.
 
 - Ran: Update backend count, regenerate the chat log, scan for private data
+
+**AI:** No email, user name or keys found. One more scan for connection strings and secret values.
+
+- Ran: Scan chat log for connection strings and list changed files
+
+*AI summary box:* The demo buyer, arrow keys and Enter in search, and drawn covers for all 80 games are built, documented and tested. Everything passes locally: 421 backend tests, 203 frontend tests and 5 browser journeys. Nothing is committed, and the public site gets the changes only after you push.
+
+*AI summary box:* The demo buyer, arrow keys and Enter in search, and drawn covers for all 80 games are built, documented and tested. Everything passes locally: 421 backend tests, 203 frontend tests and 5 browser journeys. Nothing is committed, and the public site gets the changes only after you push.
+
+**AI:** All three changes are done and pass locally. Nothing is committed.
+
+**Demo account (decision 150, replaces B7)**
+- The sign-in page has a **Sign in as demo buyer** button. It also shows the email and password: `demo@example.com` / `ameba-demo-2026`.
+- The demo buyer already has one finished Elden Ring order with the key revealed. The order was made by the real checkout, not inserted by hand.
+- The seeder runs on every server start, so the public database gets the demo buyer on the next deploy.
+- The button doesn't send a password. So if someone types wrong passwords for that email, the button still works (B78).
+- The README now gives the demo account and warns that reviewers share it: one person's open checkout can replace another's.
+
+**Keyboard in search (decision 151, replaces B49)**
+- Down and Up move a highlight through the suggestions while the cursor stays in the search box. Enter opens the highlighted one, Escape closes the list.
+- Going past either end takes you back to what you typed (B80).
+- Screen readers announce the highlighted suggestion.
+
+**Drawn covers (decision 152, replaces B23)**
+- Each of the 80 games has its own symbol on its own colour. There are 46 symbols, for example a ring for Elden Ring, a wolf for The Witcher, a dino for ARK, a car for Forza and a gift box for the gift cards.
+- Behind the symbol is a faint scene that fits the game's first genre: mountains and stars for RPGs, a road for racing, trees for survival, fog and a moon for horror.
+- A few games use their own scene, because the genre scene clashed: a neon city with no fantasy mountains for Cyberpunk, the sea for Subnautica, space for No Man's Sky (B79).
+- On light colours like Cyberpunk's yellow the drawing is dark instead of white.
+- Banners and test games without a symbol keep the old patterns.
+- A migration adds the symbols to the public database on deploy.
+- I checked every symbol on screen and redrew two: the axe looked like a pickaxe and the torch beam was too wide.
+- The symbols are in `frontend/src/features/catalogue/coverArt.tsx`. Which game gets which is in `backend/database/seeders/data/covers.php`, so you can swap any you don't like.
+
+**Checks**
+- 421 backend tests and 203 frontend tests pass. Coverage is unchanged: 99.9 % of backend lines, 100 % of frontend lines.
+- There is a new browser journey: demo sign-in, then arrows and Enter in search. All 5 journeys pass.
+- The full backend run caught one failing test: a search test ran the full seeder, and the demo checkout refuses to run inside a test's database transaction. It now only fills the store. The old sign-in journey also had to match the "Sign in" button exactly, because the page now has two buttons starting with "Sign in".
+- Lint and the build pass.
+- `docs/decisions.md` (B78–B80), `docs/database.md`, `docs/tests.md` and the chat log are updated. The chat log has no email, user name or keys in it.
+
+None of this is on the public site until you push. I'll wait for your notes on the payment flow.
+
+**Owner:** yeah, sorry, i was wrong about the payment flow, i checked and it was correct. 
+
+<pasted_content id="3b82">
+i want you to test me if i understand the code well, and tell what i said right or wrong. I wrote some stuff that i think is the most important here. English is not my first language, dont judge my grammar or word choice harshly.
+StartOrder creates an order, when buyer presses continue when choosing the payment. Reserves all keys or none.
+handle() is the entry point, checks if it is not the same order, if not, then hands it to the StartOrResume(),  
+
+repeated() protects from duplicates (double presses, lost info and refreshed page) (idempotency), creates a key and keeps it in database and in users browser until the ordering is done. so first it checks by user_id and idempotency_key, if null then its a new try. if it doesn't match cart_hash, its a wrong cart - error. If order is closing or pending and overdue, it is closed.
+
+StartorResume(): it spins max 4 times, TrytoStart() if there are enough keys (in case they were reserved by another buyer), if not, then tries to find them and marks that it tried once, else sold out. Checks what tryToStart returns, if job is done, order is returned, if canResume(), its an old unpaid order, it is returned, or bad old order is closed
+
+TryToStart() returns new order or the one that is in the way. check if there are active orders, then locks all keys when the transaction is happening, so no one can take it or change price, keys are ordered by id so it helps to not get deadlock, keys are taken in one order. Then after locking items are checked if they can be bought, in case something was just sold, aand then the price is checked, then the transaction is create()
+
+Create() creates the new order record in the database, looks thru every cart line and saves the order items and calls reserve to lock the keys for the order (and it may return KeysMissing) and then calls refresh to load the public_id
+
+canResume() checks if an existing unpaid order found in the dabapase can be reused: if idempotency_key matches and check if the cart_hash matches, returns true only if the old one is still pending, not overdue, and uses same provider, else old older gets replaced.
+
+close() shuts down old blocking order when it cannot be resumed. them check the status to make sure it is really closed: if the order is still pending or closing, thows error so the system doesn't create a second order.
+
+
+
+CloseOrder end an unpaid order. Keys are released only after the provider says so.
+
+handle() if the order is pending, changes to closing, saves close reason. then calls the payment provider to cancel the payment session, if provider cant reached (is down), it stops and returns that the order is still closing. checks what the provider answered, if it was paid, then it hands the order to RecordPayment to mard as paid. if provider confirms that the session is expired release() releases the key.
+
+release() releases reversed keys back so other buyers can buy them, and sents order final closed_at stamp.
+
+
+CheckPayment asks the provider, used by the webhook, return page and ContinueOrders, so everyone does the same. is idempotent
+
+handle() routes the order based on its current status in the database: if its unpaid or closed, its asks to check with the payment provider (if its a late payment). if already paid, pushes to DeliverOrder, then if refund to RefundOrder, if finished, does nothing and return the order.
+
+ask() talks to external payment provider (Stripe) and check the status of the payment seession. if it says isPaid, gives it to RecordPayment, else it calls CloseOrder to shut dotn and release the keys. or if there is time left and not piad, leaves it alone.
+
+
+DeliverOrder takes a paid order and gives the keys to the buyer or refunds if cant deliver.
+
+handle() locks order row, checks if its paid or latepayment. then checks if it canDeliver and calls Keys:sell, if succeeds, then status is Fulfilled. if delivery fails, changes to refundPending.
+
+canDeliver() decides if the buyer can get the items, checks if paid amount matches the oder total, if its LatePayment, then it looks for new keys because old ones were released. if it cant find, then it returns false and the payment gets refunded.
+
+
+ContinueOrders acts as a background queue worker, so no cron job or worker server is needed. works together with user requests to clean up and finish orders. if buyer closed the browser, lost internet.
+
+
+few() is called 
+
+HoldingKeysOf() is when another buyers need those keys and it finds stuck/overdue order that were holding up needed keys for other specific buyer, by oldest reservation, it closes them to free the keys.
+
+claim() takes up to 3 stuck orders. its helps so several simultaneous web requests dont coline on the same ones: filters what shouldn't be touched (30 secs), check if stuck orders exist, if there are stuck orders, orders get distributed, so they dont get doubled.
+
+stuck() is a query filter the defines that coutns as an unfinished order that needs attention.
+
+continue() loops thru given orders and passes each one to checkpayment handle(). 
+
+WebhookHandler receives notifications and external payment provider, thats a hint, doesn't blindly trust the data, uses a triget to call CheckPayment and ask for real status.
+
+handle() logs and processes the webhook event, without duplicating. finds the matching order with provider and session_id. then checks if processed_ at is already filled and that event_id, if it is already handled, it stops. if the server crashed, processed_at is still null, so will retry again. if order was found, it is handled to checkpaayment to verify payment and close the order. ater checkpayment is successful, it marks the event as finished.
+
+byOwnReference() is like a crash recovery fallback: if server crached after creating the payment session and did save payment_session_id into orders table, main lookup wont find the order. so it looks inside the webhook payload to find order_id and matches order where payment_session_id is still null.
+
+
+WebhookSignature protects the webhook endpoint from fake requests (who pretends to be the payment provider) and replay attacks (where attacker captures and resends them later). it uses timestamp and signatuere pattern as stripe.
+
+--construct() validates and decotes the shared the secret key.
+
+sign() creates a signature header for outgoing webhook message, takes current timestand and hashes together with the message body using hash
+
+isValid() checks if an incoming webhook is really from the payment provider. so it uses regex to make sure it matches the expected format. then calculates the expected hash using the secret and compares to the incoming signature using hash_equals. then checks if the timestamp if within 5 minutes, because the attacker cant use old webhook and change time to newer.
+
+hash() generates signature by combining time and message with the secret key.
+
+
+ProductSearch ipowers the search bar, ranks matching active procuts by relevance using PostgreSQL full text and trigam search and caches the ranked procut for 10 mins.
+
+normalize() cleans up raw user input and cuts off at 100 chars.
+
+matches() active procuts that match, best are first, if catched returns the saved list right away, else calls find and stores the result for 10 mins.
+
+idArray() formats returned product_id into array sting.
+
+find() is the search, firstr prepates the variables, turns words into postgres prefix query. then runs multipart sql quey that calculates relevance score for each procut, 1000 for exact, prefix 300, typo 150, coverage 100, full text word 200-300. then those that are is_active are sorted.
+
+TextNormalizer cleans and standardizes game titles and what user types into the search bar, so spelling are indentical. 
+
+normalize() first fixes broken characters, then converts non latin to latin, then cleans punctuation, then splits text into words and converts roman to regular digits.
+
+transliterator() creates and caches.
+
+
+verifyrequestorigin is a security middleware that blocks direct request to the backend, so only visitors can react in only through the ground proxy, and also ip addresses cannot be spoofed to bypass rate limits.
+
+handle() inspects every request before it reaches controllers, checks open_paths, and lets them straight though, because uptime mointors and payment providers call directly. then loads origin secret and check incoming X-origin_secret header against my secret using hash_euqls, when it is verified, it calls usevisitoraddress to set the real vistor ip.
+
+useVisitorAddress() extracts the real users IP so rate limiter tacks individual visitors, so it doesn't block the vercels shared IP, because secret header already proved the request came from vercel, it trusts the x-vercel-forwarded-for and grabs the first ip in the list, validates it and overwrites the remote_addr on the request.
+
+
+
+SignInLimiter protects login, demo login and registration endpoints from guessing and spam. (Laravel default founds only failed attempts after checking the password) so it prevets attackers from sending 50 request while the first one is stil being hashed by the server.
+
+countSignIn() has 3 types of checks in order, first by ip address (20 /minute), then by ip (5 /minute) and email and then by email (30 / hour).
+
+forgetSuccess() cleans up the couters when the user successfully logs in with the right password.
+
+countdemoSignIn() limits the demo button 20 attemps per minute by ipp
+countRegistration() limits to 10 per hour by ip
+count() is the shared helper.
+
+
+
+
+here is the state diagraam
+first: order is created -> pending
+when order is paid in time
+pending-> paid: provider confirms it was paid in time
+paid-> fullfilled: deilverOder check if the sum is corect and gives the keys to the buyer
+paid -> refund_pending: when the buyer paid a wrong sum, or there are no keys.
+
+when the time runs out
+pending -> closing: the reservation time has finished timeranout or the buyer has started a new purchase with other cart, payment type, system tells the provider to end the session.
+closing-> expired: the porivider confirmed the session has finished, wasnt paid and keys are freed.
+closing->cancelled: provider confimed that the session was cancelled pecause of cart change, keys are freed.
+closing-> paid: if the buyer managed to pay on the last second, the order still counts as paid and is sent to DeliverOrder
+
+late payments
+expired or cancelled -> late_payment: if the order was closed and keys were freed, the provider still gave a confirmation that the buyer paid
+late_payment-> fulfiled: DeliverOder treis to find new free keys.
+late_payment-> refund_pending if no free keys left, of wrong payment sum.
+
+payment refund
+refund_pending-> refunded: refundOrder via payment provider and ends order.
+
+declined cards means order is still pending
+
+
+locking order: user -> order -> offers by id -> keys by id -> products by id
+
+because this way they cant be deadlocked, while one tries to lock offers, other order and then offers, the database would deadlock, so all transactions go the same way.
+users are first locked, so their doubleclicks or several browser tabs are cant create several active orders.
+offers are always sorted, so when one buyer buys ones, other buys the next ones in order.
+products are last because they are only changed by delivery, when sold_count changes.
+
+there is no cron job or queue worker, so stuck or unpaid order keys are freed in 3 ways: 
+the same buyer comes back and presses pay )if the order is overdue then it closes and frees the keys. if he tries to buy with a different cart, then old older is closed and keys are freed.
+when other buyers want the same keys and keysmissing, system checks if the keys are stuck in a pending order, those are closed and keys are given to the new buyer.
+random users also help, during standard page request, the system checks for any stuck of expired orders, that have remained inactive, for at least 30 seconds (using skip locked), each request retrieves claim() up to 3 order, and closes those via checkpayment and frees to keys.
+</pasted_content id="3b82">
+
+- Ran: Locate the files the user described
+- Ran: Read StartOrder
+- Ran: Read CloseOrder and CheckPayment
+- Ran: Read DeliverOrder and ContinueOrders
+- Ran: Find where few() runs, unfinished statuses, RecordPayment
+
+**AI:** Still reading: I've checked the order code and am now on the webhook, signature, search and security files.
+
+- Ran: Read the afterwards middleware, webhook handler and signature
+- Ran: See who uses the webhook signature and handler
+- Ran: Read the search and text normalizer
+- Ran: Read origin check and sign-in limiter
+- Ran: Check allowed status changes and lock order
+- Ran: Check buyer cancel and the documented lock order
+
+**AI:** Almost done reading; checking the lock order and how sold counts are updated, then I'll write up the comparison.
+
+- Ran: Read key selling and the sold count update
+- Ran: See where the idempotency key is made
+
+*AI summary box:* I checked your notes on the checkout, payment, webhook, search and sign-in code against the code itself. Most of it is right. About ten points are wrong or missing, and four test questions are ready. No files were changed.
+
+**AI:** Good to hear the payment flow was correct.
+
+I checked your notes against the code. You understand it well: the overall flow, the statuses, the reasons for idempotency and locking, and how orders get finished without a worker are all right. Below is only what is **wrong** or **missing**. Anything I don't mention was correct.
+
+## The most important mistakes
+
+1. **`tryToStart()` locks the offers, not the keys.** It locks the user row first, then the **offer** rows sorted by ID. The keys are reserved later, inside `create()` by `Keys::reserve()`. Locking the offer is what stops others from taking its keys or changing its price meanwhile.
+2. **`create()` is not the transaction.** `startOrResume()` runs the whole `tryToStart()` inside `ShortTransaction::run`. If `create()` throws `KeysMissing`, everything is undone, including the order row. That is where "all keys or none" comes from.
+3. **`canResume()` has two separate cases. You merged them:**
+   - **Same idempotency key:** returns true if the cart is the same, whatever the status. A different cart is an error. This is the case where another tab finished the same attempt first.
+   - **Different key:** returns true only if the old order is pending, not overdue, has the same cart and the same payment method.
+4. **`byOwnReference()`:** the server crashed *before* it saved `payment_session_id`. You wrote "did save", it should be "did **not** save". It finds the order by `public_id` from the message, among orders whose session ID is still empty.
+5. **Why offers are sorted by ID:** it is only about deadlocks. If two buyers lock the same offers, both lock them in the same order, so they never wait for each other in a circle. The second buyer simply waits. It does not mean "the other buyer buys the next ones in order". Decision 99 measured it: 0 deadlocks sorted, 24 in opposite order.
+6. **The idempotency key is made by the browser** (`idempotencyKeyFor` in the frontend), not by `repeated()`. The same cart and payment method give the same key until the order finishes. The server only stores it on the order and looks it up.
+
+## Smaller corrections, file by file
+
+**StartOrder**
+- `handle()` also calls `paymentSession->ensure()` *after* the commit. That creates the Stripe or simulated payment page. Rule (decision 40): never call the provider while holding a database lock.
+- `repeated()`: after trying to close an old order, a pending, paid or fulfilled order is returned. A closing one is an error ("old order is closing"). Expired and the rest are an error ("order ended").
+- `startOrResume()`: after 4 tries it gives up with "too many at once" (other tabs keep getting in the way).
+- `close()`: it also refuses when the old order turned out to be paid or fulfilled, not only pending or closing.
+
+**CloseOrder**
+- `release()` locks the order again and its offers. The final status depends on the saved reason: time ran out gives **expired**, anything else gives **cancelled**.
+- If the provider says neither paid nor expired, the order just stays closing.
+
+**CheckPayment**
+- The provider is the order's own one: Stripe *or* the simulated one.
+- `ask()` closes only a **closing** order, or a **pending** one whose session expired or whose time ran out. An expired or cancelled order that is still unpaid is left as it is.
+- Paid *and* late_payment both go to DeliverOrder.
+
+**DeliverOrder**
+- When delivery fails it also **releases the keys**, and then calls RefundOrder right away.
+
+**ContinueOrders**
+- `few()` is called by the `ContinueOrdersAfterwards` middleware in `terminate()`, after the answer is already sent, so the visitor never waits for it.
+- `holdingKeysOf()` takes up to 5 orders and sends them through CheckPayment, so it does not always just "close" them. A paid one gets delivered instead. The freed keys are not handed to the new buyer directly: the loop in `startOrResume()` tries again and reserves them.
+- `stuck()` means: paid, late_payment, refund_pending or closing, or pending with the reservation time passed.
+
+**WebhookHandler**
+- There is no database trigger. It simply calls CheckPayment.
+- First it **saves** the event with `insertOrIgnore` (a repeat is ignored by the unique key), and only then checks `processed_at`.
+- CheckPayment does whatever comes next, not only "close".
+
+**WebhookSignature**
+- Only the simulated provider uses it. Stripe's messages are checked in `StripeWebhook` the same way.
+- The hash is HMAC SHA-256.
+- 5 minutes is allowed in both directions (`abs`), into the past and the future.
+
+**ProductSearch**
+- Only the **last** word becomes a prefix (`elden:*`). The other words must match whole.
+- An alias match gives 900. Typos are allowed only from 3 letters.
+- Equal scores are sorted by `sold_count`.
+- The cache keeps only product IDs and scores. Prices and stock are always read live.
+
+**TextNormalizer**
+- It first removes ™ ® © ℠, and the transliterator also makes everything lowercase.
+- Apostrophes are removed ("Baldur's" becomes "baldurs"), any other symbol becomes a space.
+- A single "I" is not turned into 1, because it is also a word.
+
+**VerifyRequestOrigin**
+- Your typo: "ground proxy" should be "through Vercel".
+- If the secret is not set, local development lets everything through, but production refuses everything.
+- If `X-Vercel-Forwarded-For` is missing, it uses `X-Forwarded-For`.
+
+**SignInLimiter**
+- The order is: address 20 a minute, then address *and* email together 5 a minute, then email 30 an hour. You wrote "ip" for the second one and missed the email part.
+- `forgetSuccess()` does not clean all counters. It clears the address *and* email counter and lowers the email counter by one. The address counter stays.
+- The demo button uses the **same** address counter as normal sign-in, so the 20 a minute is shared.
+- Addresses are counted per IPv6 /64 network, because one customer usually has a whole /64.
+
+## State diagram and freeing keys
+
+The state diagram is correct. One addition: **cancelled** also happens when the buyer presses cancel on the order (`BuyerCancelled`), not only when the cart is replaced.
+
+Your 3 ways keys are freed are right. There are two more:
+- the provider's webhook and the return page also run CheckPayment;
+- the buyer's own cancel button closes the order.
+
+## Test questions for you
+
+1. Why does CloseOrder ask the provider before releasing the keys, instead of releasing them at once?
+2. Two tabs press Continue with the same cart at the same moment. What stops a second order, and what does the second tab get back?
+3. A buyer pays 5 seconds after their order became **expired**. List the statuses it goes through, and the two ways it can end.
+4. Why is `paymentSession->ensure()` outside the transaction, and what happens if the server stops just before it?
+
+Answer them in your own words and I'll check them.
+
+**Owner:** because the buyer might have actually finished paying on the last second, before the webhook could return reached the server. so this way another user doesnt grab those keys while the original users payment succeeds. 
+2. if both have the same idempotencykey, then the second gets caught, or if both have theyr own idempotencykeys ,then the user row lock forces the second tab to wait in line until the first one finishes.
+3. pending-> closed-> expired (keys wqre released, expired-> latepayment (when the paytment still came after epiration), latepayment-> deliveroder: tries to find fresh keys or  refundpending -> refunded if someone has bought out all keys and refundorder return the money.
+4. creating a payment session makes external way to call the payment provider. if server stops just before it nothing is lost, because the order reserved keys are commited in the dataabase with pending status. when the buyers browser retries, the already commited order is found and then the paymentsession->ensure is ran to create the missing session. or its cleaned up when reserved_until expires.
+
+- Ran: Read how a missing payment session is handled
+
+**AI:** You did well. Two answers are fully right, and two are mostly right with something missing.
+
+**1. Right.** One addition: CloseOrder doesn't only ask, it tells the provider to **end** the session (`expire`), so nobody can pay any more. Then there are three possible answers:
+- **Paid:** the order goes closing → paid and gets delivered.
+- **Expired:** the keys are released.
+- **No answer** (the provider is down): the order stays closing and keeps its keys until a later try.
+
+**2. Half right.** The case that matters here is the same cart in two tabs. Both tabs then send the **same** key, because the browser makes it from the cart and the payment method.
+- If they press at the same moment, `repeated()` does **not** catch the second one. Neither order is saved yet, so both find nothing and both go on to `tryToStart()`.
+- The **user row lock** makes the second wait. When it gets in, it finds the first order "in the way". It has the same key, so `canResume()` returns true and the second tab gets the **same order** back.
+- If the code ever failed, the database still refuses a duplicate. There is a unique rule on user and key (O3), and only one open order per user (`one_open_order_per_user`, O2).
+
+Your second case, different keys, is a different cart or payment method. The second tab waits behind the lock, as you said. Then it does not just "continue": it **replaces** the first order. The first is closed as cancelled (cart replaced), its keys are freed, and a new order is made.
+
+**3. Mostly right, two fixes:**
+- The status is **closing**, not "closed": pending → closing → expired.
+- DeliverOrder is not a status. It ends in **fulfilled** (it found free keys and the amount is right), or in refund_pending → refunded.
+
+You also missed that a **wrong amount** leads to a refund, even when there are keys. And if the provider is down during the refund, the order stays refund_pending until a later try.
+
+**4. The second part is right, the reason is missing.** The real reason it is outside the transaction:
+- During the transaction the user row and the offer rows are **locked**. A call to Stripe can take seconds or hang. Every other buyer of those games would wait all that time.
+- A rollback can't undo a session that Stripe already created.
+
+So decision 40 says: never call the provider while holding a lock.
+
+On "cleaned up when reserved_until expires": first, ContinueOrders' check **creates** the missing session (`idOf()` does that when the ID is empty). Only then does it ask the provider, which answers "not paid" and is told to end it. After that the keys are freed.
+
+There is also a crash case in the middle: Stripe made the session, but the server stopped before saving its ID. The retry sends the same Stripe idempotency key (`ameba-session-{orderId}-{expires}`), so Stripe returns the **same** session and doesn't make a second one. `byOwnReference()` in the webhook handles the same crash from the other side.
+
+Want more questions, for example on search scoring or the sign-in limits?
+
+**Owner:** give me few more
+
+**AI:** Five more, from easier to harder:
+
+1. **Search:** someone types `elden` and gets Elden Ring above "Elden Ring: Shadow of the Erdtree". Both titles start with "elden", so the prefix score is the same. What makes Elden Ring win?
+
+2. **Search cache:** results are kept for 10 minutes. A seller lowers a price, or the last key of a product is sold during those 10 minutes. Does the buyer see an old price or a product that is sold out? Why not?
+
+3. **Sign-in limits:** an attacker tries many passwords for *your* email from one address, as fast as they can. Which counter stops them first, and why does the code count the attempt *before* checking the password?
+
+4. **Webhook:** Stripe sends the same "checkout completed" message twice. The server crashed in the middle of handling the first one. Walk through what happens to the second message, step by step: the `payment_events` row, `processed_at`, CheckPayment.
+
+5. **ContinueOrders:** three visitors open pages at the same moment, and there are 10 stuck orders. How do the three requests share the orders without working on the same one twice? What does the 30 seconds protect against?
+
+**Owner:** 1. the trigram coverage score, postgressql similairty compares how closely the string matches the titles string, and single elder ring is shorter, it gets better score.
+2. no, the serach cache only stores a ranked list of matching product_ids and their relevance scores, doesnt cacle prices or stock counts. when the productsearch return the procut ids, the store runs a separate live datababse query using those ids.
+3. the first is ip+emial because it allows 5 per minute. because hashing takes time, so tthe atacked could send many at the same time and all would go last the trate limiter.
+4. it looks up by the payment_provider or session_id or order_id. payment_events row: it runs insertoringore() with the event id. but it ignores the duplicate insert. processed_at: checks if processed_at is filled for that event_id, if its null, then it does not return early and continues processing.
+5. first gets first 3 (1 2 3), second gets next 3 (4 5 6), and 3 (7 8 9). 10 waits for other visitor. everyone locks their own. the 30 second pause protects against : claim() updates updated_at and commits before caliing the external payment provider and lock arent locked durint network calls, so another visitor would otherwise pick up those same unlocked order while visitor 1 is talking to stripe. also acts as backoff timer if payment provider is down.
+
+**AI:** Good round. Three are fully right, and only number 4 is missing an important part.
+
+**1. Right.** It is the `100 × similarity(text, title)` part: "elden" covers more of "elden ring" than of the long DLC title. That is exactly why that score exists ("so 'elden' puts Elden Ring above its DLC", in the comment).
+
+**2. Right**, and well explained. That is decision 132: search can be cached only because it ignores prices and stock.
+
+**3. Right on both.** Two additions:
+- The address counter is hit **first**, before the other two. It is still counting while the address-and-email pair stops each attempt after 5 a minute. Once an address is over 20 a minute, the other counters are not touched at all. So an attacker who is already refused can't use up the email's attempts and lock out the real owner sooner.
+- Even at 5 a minute, the **email** counter (30 an hour) blocks that email after about 6 minutes. That also stops an attacker who uses many addresses.
+
+Small word fix: you wrote "ip", but the code counts an IPv6 address by its /64 network, not one exact address.
+
+**4. Half right.** The middle part is correct: `insertOrIgnore` ignores the duplicate, `processed_at` is still empty, so it does not stop early. Two fixes and the missing end:
+- The lookup is provider **and** session ID, not "or". Only if nothing is found does it try the order's own ID from the message (`byOwnReference`).
+- The missing end: **CheckPayment** runs and asks Stripe for the real state. Then it continues from wherever the first message stopped:
+  - if the order is still pending, it becomes paid, then fulfilled;
+  - if the first message already got it to paid, RecordPayment sees that and changes nothing ("already saved by another request"), then DeliverOrder finishes it;
+  - if it is already fulfilled, CheckPayment returns it as it is.
+  
+  Only after that is `processed_at` filled. So it is safe to repeat at every step.
+
+**5. Right**, and the 30-second reason is the best answer of the round. Two details make it exact:
+- The tool is `FOR NO KEY UPDATE SKIP LOCKED`: each request skips rows another request is holding right now. But those row locks last only a moment, until the `updated_at` change is committed. After that, the fresh `updated_at` is what keeps the others away, through the 30-second filter. So your "1 2 3 / 4 5 6 / 7 8 9" happens through both: the lock during the claim, and `updated_at` after it.
+- The orders waited on longest go first (oldest `updated_at`), not lowest ID.
+
+The 30 seconds also protects one more thing. Any change to an order also updates `updated_at`. So an order the buyer is busy with right now (just started, just paid) is not picked up by a stranger's request at the same time.
+
+Want another round? I could ask about the frontend (cart, checkout storage, error messages) or the database rules (CHECKs and triggers).
+
+**Owner:** have you logged everything up to this message? if not then please do so , including this message itself.
+
+- Ran: Check new decisions and the end of the chat log
+
+**AI:** The decisions log is complete: 150–152 and B78–B80 are there, and the old entries are marked replaced. The quiz decided nothing new. The chat log stops at the last turn, so I'm regenerating it.
+
+- Ran: Regenerate the chat log and confirm the latest messages are in it
+- Ran: Scan the chat log for email, user name and secrets
+
+*AI summary box:* The chat log now runs up to and including your message asking whether everything is logged. It has no email, user name or keys. The decisions log was already complete. Nothing is committed.
+
+**AI:** Everything is logged now, including this message.
+
+- **Chat log** ([docs/ai-chat-log.md](docs/ai-chat-log.md)): it stopped before your payment-flow message and the quiz, so I regenerated it. It now ends with your message asking whether everything is logged. My reply to it will only appear the next time the log is regenerated, because the log is built from the conversation so far. I checked it again: no email, no user name, no keys or connection strings.
+- **Decisions** ([docs/decisions.md](docs/decisions.md)): already up to date.
+  - Your choices are 150 (demo account), 151 (keyboard in search) and 152 (drawn covers). B7, B49 and B23 are marked as replaced by them.
+  - The details I chose myself are B78 (how the demo sign-in works), B79 (where the symbols and scenes come from) and B80 (arrow keys past the ends of the list).
+  - The quiz and your note that the payment flow was correct changed nothing in the code, so neither needs a decision entry.
+
+Nothing is committed.
+
+**Owner:** also add the flow diagram, well visualised and detailed to the readme or somewhere where it would be suitable.
+
+- Ran: List docs and find existing diagrams
+- Ran: Read the purchase section and status docs
+- Ran: Read the plan's status sketch and transition rules
+- Ran: Read the allowed status changes and the refund step
+- Ran: Read timing settings and API routes
+- Wrote: docs\checkout-flow.md
+- Ran: Make the start-order flowchart match the code exactly
+
+**AI:** Now the README section, the outdated covers line I noticed, and the decision entry.
+
+- Ran: Add the diagram to the README and log decision B81
+
+**AI:** Now checking the diagrams actually render. I'll install Mermaid (the library GitHub uses to draw them) into the scratchpad and draw each block on a temporary page.
+
+- Ran: Install Mermaid into the scratchpad
+- Ran: Build a temporary page with every diagram
+- Browser: 3 steps (computer, javascript_tool, navigate)
+- Browser preview_start
+
+**AI:** Vite altered the library file, so I'll serve it from the static folder instead.
+
+- Ran: Move the library into the static folder
+- Browser: 3 steps (computer, javascript_tool, navigate)
+
+**AI:** All 7 diagrams render with no errors. Now a visual check of how they look.
+
+- Browser: 4 steps (computer, javascript_tool)
+- Browser: 4 steps (computer, javascript_tool)
+
+**AI:** They all draw cleanly. Removing the temporary files, then regenerating the chat log.
+
+- Ran: Remove temporary files, regenerate and scan the chat log
+
+*AI summary box:* The checkout is now drawn in 6 diagrams on a new page, docs/checkout-flow.md, and the README shows the order statuses and links to it. All 7 diagrams were drawn with the same library GitHub uses, with no errors. The decision is logged as B81 and the chat log is updated. Nothing is committed.
+
+**AI:** I added the diagrams. The full set is on a new page, [docs/checkout-flow.md](docs/checkout-flow.md), and the README shows the main one.
+
+**Where they are:**
+- **The new page** has 6 diagrams:
+  1. **From cart to key:** every call between the browser, Laravel, the database and the payment provider. It shows the transaction, the session created after the commit, and the webhook and return page both running CheckPayment.
+  2. **Order statuses:** every allowed change and what causes it, with notes on declined cards and a provider that doesn't answer. Colours group the statuses: open, paid, closed, money to return. A table lists the keys, money and next step for each status.
+  3. **Key statuses:** available, reserved, sold, and the trigger that protects sold keys.
+  4. **Starting an order:** every branch of `StartOrder` (repeated attempt, the 4 attempts, resume or replace, freeing keys, price check) and every way it can refuse.
+  5. **Finishing orders without a worker:** the 6 things that start it and where each one goes.
+  6. **Locking order:** user row → order row → offers → keys → products, and why.
+
+  At the end there is a table of the numbers: 10-minute reservation, 30-minute session, 4 attempts, up to 5 and up to 3 orders, the 30-second pause, 5 minutes for webhook signatures.
+- **The README:** "How a purchase travels" now includes the order-status diagram and a link to the full page. I kept the README short and put the detail on its own page, because the full set would make it hard to read (logged as B81).
+
+I checked every arrow against the code, for example the allowed status changes in `OrderStatus::canBecome()`, and each number against the config and the classes. I drew all 7 diagrams in the local browser with Mermaid 11, the library GitHub uses to draw them. They all drew with no errors, and the temporary files are deleted.
+
+While editing the README I found an outdated line under "Known limits": it still said covers are "generated patterns". It now says they are drawn symbols and scenes (decisions 16 and 152).
+
+The chat log is regenerated up to your message and has no private data. Nothing is committed.
+
+Should I commit the diagrams together with the demo account, search and cover work, or leave it for now?
+
+**Owner:** my bad, meant state diagram not flow, but now that you have made it, keep it. create the state diagram now too please.
+
+- Ran: Find the state diagram section and stored times
+- Ran: Replace section 2 with the detailed state diagram
+
+**AI:** Checking that it draws, especially the self-loops and the multi-line boxes.
+
+- Ran: Build the temporary diagram page again
+- Browser: 5 steps (computer, javascript_tool, navigate)
+
+**AI:** Everything draws, but the label of the `closing` loop is hidden behind another label. I'll turn that one into a note beside the box.
+
+- Ran: Replace the closing loop with a note and rebuild the test page
+- Browser: 6 steps (computer, javascript_tool, navigate)
+
+**AI:** Two labels in the lower part overlap a little. I'll shorten them and check once more.
+
+- Ran: Shorten overlapping labels and rebuild the test page
+- Browser: 4 steps (computer, javascript_tool, navigate)
+
+**AI:** The labels still overlap where two arrows cross. I'll try changing the order the arrows are declared, so the layout puts the boxes the other way round.
+
+- Ran: Reorder the delivery arrows and rebuild the test page
+- Browser: 4 steps (computer, javascript_tool, navigate)
+
+**AI:** The arrows still cross, because `late_payment` and `paid` both lead to both outcomes. I'll try a left-to-right layout once to compare.
+
+- Ran: Build a left-to-right version to compare
+- Browser: 4 steps (computer, javascript_tool, navigate)
+
+**AI:** Left-to-right is far too wide to read, so top-to-bottom stays. One last try: declaring `refund_pending` before `fulfilled` might put them in the other order and remove the crossing.
+
+- Ran: Try another box order in a scratch copy
+- Browser: 4 steps (computer, javascript_tool, navigate)
+- Ran: Remove temp files, update B81, regenerate and scan the chat log

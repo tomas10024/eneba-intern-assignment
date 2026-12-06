@@ -1,7 +1,7 @@
 # Ameba
 
 A study project: the buyer side of a digital game key marketplace in Eneba's style.
-Not affiliated with Eneba. No real payments. The plan is in [PLAN.md](PLAN.md), the reasons in [docs/decisions.md](docs/decisions.md), the tables in [docs/database.md](docs/database.md).
+Not affiliated with Eneba. No real payments. The plan is in [PLAN.md](PLAN.md), the reasons in [docs/decisions.md](docs/decisions.md), the tables in [docs/database.md](docs/database.md), the checkout in [docs/checkout-flow.md](docs/checkout-flow.md).
 
 ## Try it
 
@@ -79,7 +79,29 @@ Backend tests use real Postgres (`ameba_test`) and refuse to run on any other da
 4. **Webhook or return page:** both run `CheckPayment`, which asks the provider. `RecordPayment` saves the payment, `DeliverOrder` sells the keys or `RefundOrder` gives the money back.
 5. **Order page:** "Reveal key" decrypts one key and records it.
 
-The code is in `backend/app/Checkout` (one class per action) and `backend/app/Payments`.
+Every status an order can have, and what moves it:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> pending: Continue, keys reserved
+    pending --> paid: paid in time
+    pending --> closing: time ran out, cart replaced or Cancel
+    closing --> paid: paid at the last second
+    closing --> expired: keys released
+    closing --> cancelled: keys released
+    expired --> late_payment: money came late
+    cancelled --> late_payment: money came late
+    paid --> fulfilled: keys sold
+    paid --> refund_pending: wrong amount or no keys
+    late_payment --> fulfilled: free keys found
+    late_payment --> refund_pending: no free keys
+    refund_pending --> refunded
+    fulfilled --> [*]
+    refunded --> [*]
+```
+
+The whole flow in diagrams, with the step-by-step start of an order, how unfinished orders get finished without a background worker, and the locking order: [docs/checkout-flow.md](docs/checkout-flow.md). The code is in `backend/app/Checkout` (one class per action) and `backend/app/Payments`.
 
 ## Scope
 
@@ -96,7 +118,7 @@ Two parts are deep, the rest is normal or simple, because two days allow one or 
 - **The server sleeps** on Render's free plan, so the first request after 15 minutes takes about a minute.
 - **No email:** no password reset and no email check. A forgotten password cannot be recovered (the sign-up page says so).
 - **One country:** the buyer is always in Lithuania, so "works in your country" means Lithuania (decision 48).
-- **Made-up data:** games are real titles, but sellers, prices, keys, system requirements and languages are invented (decision 127). Covers are generated patterns, not game art (decision 16).
+- **Made-up data:** games are real titles, but sellers, prices, keys, system requirements and languages are invented (decision 127). Covers are drawn symbols and scenes, not game art (decisions 16 and 152).
 - **Browser tests** run in Chromium only, at desktop and phone size (B63).
 
 ## Deployment
