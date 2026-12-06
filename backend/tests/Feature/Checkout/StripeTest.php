@@ -38,8 +38,8 @@ class StripeTest extends CheckoutTestCase
     {
         parent::setUp();
 
+        $this->paymentMethod = 'stripe';
         config([
-            'payments.provider' => 'stripe',
             'payments.stripe.secret_key' => 'sk_test_fake',
             'payments.stripe.webhook_secret' => self::WEBHOOK_SECRET,
         ]);
@@ -219,29 +219,45 @@ class StripeTest extends CheckoutTestCase
         DB::transaction(fn () => $this->app->make(StripeProvider::class)->check('cs_test_1'));
     }
 
-    public function test_an_order_keeps_its_provider_after_the_setting_changes(): void
+    public function test_the_simulated_page_needs_no_stripe(): void
     {
-        config(['payments.provider' => 'simulated']);
+        $this->paymentMethod = 'simulated';
         $order = $this->startedOrder();
-        config(['payments.provider' => 'stripe']);
 
         $this->assertSame('/pay/'.$order->payment_session_id, $this->getJson("/api/orders/{$order->public_id}")->json('payment_url'));
         $this->postJson("/api/orders/{$order->public_id}/cancel")->assertJsonPath('status', 'cancelled');
         Http::assertNothingSent();
     }
 
-    public function test_an_unknown_provider_setting_is_refused(): void
+    public function test_another_payment_method_replaces_the_open_order(): void
     {
-        config(['payments.provider' => 'paypal']);
-        $this->expectExceptionMessage('PAYMENT_PROVIDER must be simulated or stripe');
+        $this->paymentMethod = 'simulated';
+        $first = $this->startedOrder();
 
-        $this->app->make(PaymentProviders::class)->current();
+        $this->paymentMethod = 'stripe';
+        $second = $this->startedOrder();
+
+        $this->assertStatus('cancelled', $first);
+        $this->assertSame('cart_replaced', $first->fresh()->close_reason->value);
+        $this->assertSame('stripe', $second->payment_provider);
+        $this->assertSame('stripe', $this->app->make(PaymentProviders::class)->for($second)->name());
+        $this->assertKeys(['reserved' => 1, 'available' => 1]);
     }
 
-    public function test_the_cart_check_names_the_payment_method(): void
+    public function test_an_unknown_provider_is_refused(): void
     {
-        $this->postJson('/api/cart/validate', ['items' => [['offer_id' => 1, 'quantity' => 1]]])
-            ->assertOk()->assertJsonPath('payment_provider', 'stripe');
+        $this->expectExceptionMessage('Unknown payment provider "paypal"');
+
+        $this->app->make(PaymentProviders::class)->named('paypal');
+    }
+
+    public function test_the_cart_check_offers_stripe_only_with_both_keys(): void
+    {
+        $check = fn () => $this->postJson('/api/cart/validate', ['items' => [['offer_id' => 1, 'quantity' => 1]]])->assertOk();
+
+        $check()->assertJsonPath('payment_methods', ['simulated', 'stripe']);
+        config(['payments.stripe.webhook_secret' => null]);
+        $check()->assertJsonPath('payment_methods', ['simulated']);
     }
 
     #[TestWith(['t=%t,v1=0000'])]

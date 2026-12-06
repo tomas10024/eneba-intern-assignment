@@ -14,7 +14,10 @@ export type CartLine = {
   next_offer: { offer_id: number; price_cents: number; seller: string } | null
 }
 
-export type CartCheck = { lines: CartLine[]; total_cents: number; can_be_bought: boolean; payment_provider: 'simulated' | 'stripe' }
+export type PaymentMethod = 'simulated' | 'stripe'
+
+/** payment_methods: what the checkout may offer (decision 148). */
+export type CartCheck = { lines: CartLine[]; total_cents: number; can_be_bought: boolean; payment_methods: PaymentMethod[] }
 
 export const CART_CHECK_KEY = ['cart-check'] as const
 

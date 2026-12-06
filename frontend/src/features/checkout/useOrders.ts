@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { api, ApiError } from '../../lib/api'
 import { PERSONAL_KEY } from '../auth/authCache'
 import { getCart, type CartItem } from '../cart/cartStorage'
-import { toRequest } from '../cart/useCartCheck'
+import { toRequest, type PaymentMethod } from '../cart/useCartCheck'
 import { awaitOrder, forgetIdempotencyKey, idempotencyKeyFor, isAwaited, settleOrder } from './checkoutStorage'
 import { hasEnded, type Order, type ShortOrder } from './orders'
 
@@ -63,11 +63,11 @@ export function useCancelOrder(id: string) {
 }
 
 export function useStartOrder() {
-  return useOrderAction(async (shownTotalCents: number) => {
+  return useOrderAction(async ({ shownTotalCents, method }: { shownTotalCents: number; method: PaymentMethod }) => {
     const items = getCart()
 
     try {
-      const order = await start(items, shownTotalCents)
+      const order = await start(items, shownTotalCents, method)
       // Another tab finished that attempt and already took it out of the cart.
       if (!hasEnded(order.status) || isAwaited(order.id)) return order
     } catch (error) {
@@ -76,14 +76,19 @@ export function useStartOrder() {
 
     // The earlier attempt is over, so this click is a new one. Once only.
     forgetIdempotencyKey()
-    return start(items, shownTotalCents)
+    return start(items, shownTotalCents, method)
   })
 }
 
-async function start(items: CartItem[], shownTotalCents: number): Promise<Order> {
+async function start(items: CartItem[], shownTotalCents: number, method: PaymentMethod): Promise<Order> {
   const order = await api<Order>('/orders', {
     method: 'POST',
-    body: { items: toRequest(items), shown_total_cents: shownTotalCents, idempotency_key: idempotencyKeyFor(items) },
+    body: {
+      items: toRequest(items),
+      shown_total_cents: shownTotalCents,
+      idempotency_key: idempotencyKeyFor(items, method),
+      payment_method: method,
+    },
   })
   if (!hasEnded(order.status)) awaitOrder(order.id)
   return order

@@ -17,7 +17,7 @@ const product = {
   cover: { title: 'Game', color: '#112233', pattern: 'dots' },
 }
 const line = { offer_id: 1, quantity: 1, status: 'ok', available: 5, product, seller: 'Anna', price_cents: 1000, next_offer: null }
-const cart = (lines: object[] = [line], total = 1000) => ({ lines, total_cents: total, can_be_bought: lines.every((one) => (one as typeof line).status === 'ok'), payment_provider: 'simulated' })
+const cart = (lines: object[] = [line], total = 1000) => ({ lines, total_cents: total, can_be_bought: lines.every((one) => (one as typeof line).status === 'ok'), payment_methods: ['simulated'] })
 
 const order = (changes: Partial<Order> = {}): Order => ({
   id: 'order-1',
@@ -62,17 +62,36 @@ async function pressContinue() {
 const stripePage = 'https://checkout.stripe.com/c/pay/cs_test_1'
 
 test('with Stripe, the checkout names it and sends the buyer to its page', async () => {
-  server.answers['POST /cart/validate'] = () => Response.json({ ...cart(), payment_provider: 'stripe' })
+  server.answers['POST /cart/validate'] = () => Response.json({ ...cart(), payment_methods: ['simulated', 'stripe'] })
   server.answers['POST /orders'] = () => Response.json(order({ payment_url: stripePage }), { status: 201 })
   setQuantity(1, 1)
   openPage('/checkout')
 
-  expect(await screen.findByRole('radio', { name: /Card, Stripe test mode/ })).toBeChecked()
+  // The simulated page stays the first choice.
+  expect(await screen.findByRole('radio', { name: /Simulated payment/ })).toBeChecked()
+  await userEvent.click(await screen.findByRole('radio', { name: /Card, Stripe test mode/ }))
   const next = await button('Continue')
   await waitFor(() => expect(next).toBeEnabled())
   await userEvent.click(next)
 
   await waitFor(() => expect(openProviderPage).toHaveBeenCalledWith(stripePage))
+  expect(server.to('POST', '/orders')[0].body!.payment_method).toBe('stripe')
+})
+
+test('a picked method that is no longer offered falls back to the simulated page', async () => {
+  let methods = ['simulated', 'stripe']
+  server.answers['POST /cart/validate'] = () => Response.json({ ...cart(), payment_methods: methods })
+  setQuantity(1, 1)
+  const { client } = openPage('/checkout')
+  await userEvent.click(await screen.findByRole('radio', { name: /Card, Stripe test mode/ }))
+
+  methods = ['simulated']
+  await act(() => client.invalidateQueries())
+  await waitFor(() => expect(screen.queryByRole('radio', { name: /Stripe/ })).toBeNull())
+  await pressContinue()
+
+  await heading('Simulated payment')
+  expect(server.to('POST', '/orders')[0].body!.payment_method).toBe('simulated')
 })
 
 test('a Stripe order links back to Stripe, and coming back from it checks the payment a few times', async () => {

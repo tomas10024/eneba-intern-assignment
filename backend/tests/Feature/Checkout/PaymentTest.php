@@ -5,7 +5,6 @@ namespace Tests\Feature\Checkout;
 use App\Checkout\OrderStatus;
 use App\Checkout\RecordPayment;
 use App\Models\Order;
-use App\Payments\PaymentProvider;
 use App\Payments\SimulatedProvider;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -275,7 +274,7 @@ class PaymentTest extends CheckoutTestCase
     {
         $this->expectException(LogicException::class);
 
-        DB::transaction(fn () => $this->app->make(PaymentProvider::class)->check('00000000-0000-0000-0000-00000000000a'));
+        DB::transaction(fn () => $this->app->make(SimulatedProvider::class)->check('00000000-0000-0000-0000-00000000000a'));
     }
 
     #[TestWith(['createSession'])]

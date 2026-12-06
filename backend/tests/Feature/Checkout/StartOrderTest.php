@@ -290,6 +290,9 @@ class StartOrderTest extends CheckoutTestCase
 
         return [
             'no items' => [['items' => []]],
+            'no payment method' => [['payment_method' => null]],
+            'unknown payment method' => [['payment_method' => 'paypal']],
+            'Stripe without its keys' => [['payment_method' => 'stripe']],
             'items are not a list' => [['items' => ['a' => $line]]],
             'item is text' => [['items' => ['x']]],
             'offer ID is text' => [['items' => [['offer_id' => 'x', 'quantity' => 1]]]],
@@ -316,7 +319,7 @@ class StartOrderTest extends CheckoutTestCase
         $this->addKeys(1, 5);
 
         $this->postJson('/api/orders', [
-            'items' => [['offer_id' => 1, 'quantity' => 1]], 'shown_total_cents' => 1000, 'idempotency_key' => (string) Str::uuid(), ...$change,
+            'items' => [['offer_id' => 1, 'quantity' => 1]], 'shown_total_cents' => 1000, 'idempotency_key' => (string) Str::uuid(), 'payment_method' => 'simulated', ...$change,
         ])->assertUnprocessable();
         $this->assertSame(0, Order::query()->count());
     }

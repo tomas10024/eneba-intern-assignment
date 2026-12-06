@@ -71,7 +71,7 @@ Claude puts the Render address into `frontend/vercel.json` in place of `REPLACE-
 
 ## 9. Stripe test mode (you, optional)
 
-Decision 146. Until this is done, new orders use the simulated provider. Stripe's test mode needs no bank card and moves no money.
+Decisions 146 to 149. Until this is done, the checkout offers only the simulated payment. Once both Stripe values are set, buyers can pick "Card, Stripe test mode" next to it. Stripe's test mode needs no bank card and moves no money.
 
 1. Create a Stripe account at https://dashboard.stripe.com/register. Stay in **test mode** (the "Test mode" switch, or a sandbox).
 2. **Developers -> API keys:** copy the **Secret key**. It must start with `sk_test_`. Ameba refuses live keys.
@@ -79,19 +79,19 @@ Decision 146. Until this is done, new orders use the simulated provider. Stripe'
    - Address: `https://<your Vercel name>.vercel.app/api/payments/stripe/webhook`. The Vercel address, not Render's: Render answers only requests that came through Vercel (B77).
    - Events: `checkout.session.completed` and `checkout.session.expired`.
    - Then copy the endpoint's **Signing secret** (`whsec_…`).
-4. **Render -> ameba-api -> Environment:** add
+4. **Settings -> Payments -> Payment methods:** keep only methods where the money arrives at once: cards and wallets (Apple Pay, Google Pay, Link). Switch off bank debits, bank transfers and vouchers. With those the session says "complete" days before the money arrives, and the order would wait with its keys reserved (decision 149).
+5. **Render -> ameba-api -> Environment:** add
 
 | Value | What |
 |---|---|
-| `PAYMENT_PROVIDER` | `stripe` |
 | `STRIPE_SECRET_KEY` | From step 2 |
 | `STRIPE_WEBHOOK_SECRET` | From step 3 |
 
-   Save. Render starts again with the new values.
-5. Try it: the checkout now says **Card, Stripe test mode**. Pay with `4242 4242 4242 4242`, any future date, any 3 digits, any name. `4000 0000 0000 0002` is a declined card. After paying, Stripe sends you back to the order page, which shows the key.
-6. In Stripe, **Developers -> Webhooks -> your endpoint** lists every message and Ameba's answer (204 is right).
+   Save. Render starts again with the new values. A `PAYMENT_PROVIDER` value from an earlier version is no longer read and can be deleted.
+6. Try it: the checkout now also offers **Card, Stripe test mode**. Pay with `4242 4242 4242 4242`, any future date, any 3 digits, any name. `4000 0000 0000 0002` is a declined card. After paying, Stripe sends you back to the order page, which shows the key.
+7. In Stripe, **Developers -> Webhooks -> your endpoint** lists every message and Ameba's answer (204 is right).
 
-To go back: set `PAYMENT_PROVIDER` to `simulated`. Keep the two Stripe values, so orders already started with Stripe can still finish.
+To offer only the simulated payment again, delete one of the two values. Orders already started with Stripe then cannot finish, so wait about half an hour after the last one.
 
 ## Good to know
 

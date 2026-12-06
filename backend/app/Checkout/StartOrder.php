@@ -3,7 +3,6 @@
 namespace App\Checkout;
 
 use App\Models\Order;
-use App\Payments\PaymentProviders;
 use Illuminate\Support\Facades\DB;
 
 /** Creates an order and reserves all of its keys, or nothing. */
@@ -17,14 +16,14 @@ class StartOrder
         private CloseOrder $closeOrder,
         private ContinueOrders $continueOrders,
         private PaymentSession $paymentSession,
-        private PaymentProviders $providers,
     ) {}
 
     /** @throws CheckoutRefused */
-    public function handle(int $userId, Cart $cart, int $shownTotalCents, string $idempotencyKey): Order
+    /** @param string $provider the payment method the buyer picked, already checked (decision 148) */
+    public function handle(int $userId, Cart $cart, int $shownTotalCents, string $idempotencyKey, string $provider): Order
     {
         $order = $this->repeated($userId, $cart, $idempotencyKey)
-            ?? $this->startOrResume($userId, $cart, $shownTotalCents, $idempotencyKey);
+            ?? $this->startOrResume($userId, $cart, $shownTotalCents, $idempotencyKey, $provider);
 
         // After the commit. If the server stops before this, the next request does it.
         return $this->paymentSession->ensure($order);
@@ -52,13 +51,13 @@ class StartOrder
         };
     }
 
-    private function startOrResume(int $userId, Cart $cart, int $shownTotalCents, string $idempotencyKey): Order
+    private function startOrResume(int $userId, Cart $cart, int $shownTotalCents, string $idempotencyKey, string $provider): Order
     {
         $triedToFreeKeys = false;
 
         for ($attempt = 0; $attempt < self::ATTEMPTS; $attempt++) {
             try {
-                $order = ShortTransaction::run(fn () => $this->tryToStart($userId, $cart, $shownTotalCents, $idempotencyKey));
+                $order = ShortTransaction::run(fn () => $this->tryToStart($userId, $cart, $shownTotalCents, $idempotencyKey, $provider));
             } catch (KeysMissing) {
                 if ($triedToFreeKeys || ! $this->continueOrders->holdingKeysOf($cart->offerIds())) {
                     throw CheckoutRefused::soldOut();
@@ -68,7 +67,7 @@ class StartOrder
                 continue;
             }
 
-            if ($order->wasRecentlyCreated || $this->canResume($order, $cart, $idempotencyKey)) {
+            if ($order->wasRecentlyCreated || $this->canResume($order, $cart, $idempotencyKey, $provider)) {
                 return $order;
             }
 
@@ -80,7 +79,7 @@ class StartOrder
     }
 
     /** Returns the new order, or the one that is in the way. */
-    private function tryToStart(int $userId, Cart $cart, int $shownTotalCents, string $idempotencyKey): Order
+    private function tryToStart(int $userId, Cart $cart, int $shownTotalCents, string $idempotencyKey, string $provider): Order
     {
         // Two checkouts of one person run one after another. The unique index is the backup (rule O2).
         DB::table('users')->where('id', $userId)->lock('for no key update')->value('id');
@@ -107,11 +106,11 @@ class StartOrder
             throw CheckoutRefused::priceChanged();
         }
 
-        return $this->create($userId, $cart, $lines, $idempotencyKey);
+        return $this->create($userId, $cart, $lines, $idempotencyKey, $provider);
     }
 
     /** @param list<CartLine> $lines */
-    private function create(int $userId, Cart $cart, array $lines, string $idempotencyKey): Order
+    private function create(int $userId, Cart $cart, array $lines, string $idempotencyKey, string $provider): Order
     {
         $order = Order::query()->create([
             'user_id' => $userId,
@@ -120,7 +119,7 @@ class StartOrder
             'cart_hash' => $cart->hash(),
             'total_cents' => CartCheck::totalCents($lines),
             'reserved_until' => now()->addMinutes(config('ameba.reservation_minutes')),
-            'payment_provider' => $this->providers->current()->name(),
+            'payment_provider' => $provider,
             'payment_session_expires_at' => now()->addMinutes(config('ameba.payment_session_minutes')),
         ]);
 
@@ -142,14 +141,16 @@ class StartOrder
         return $order->refresh();
     }
 
-    private function canResume(Order $order, Cart $cart, string $idempotencyKey): bool
+    private function canResume(Order $order, Cart $cart, string $idempotencyKey, string $provider): bool
     {
         // The same attempt finished in another request while this one waited for the lock.
         if ($order->idempotency_key === $idempotencyKey) {
             return $order->cart_hash === $cart->hash() ? true : throw CheckoutRefused::keyUsedForAnotherCart();
         }
 
-        return $order->status === OrderStatus::Pending && ! $order->isOverdue() && $order->cart_hash === $cart->hash();
+        // Another payment method replaces the open order, like another cart does.
+        return $order->status === OrderStatus::Pending && ! $order->isOverdue() && $order->cart_hash === $cart->hash()
+            && $order->payment_provider === $provider;
     }
 
     private function close(Order $order): void

@@ -29,7 +29,7 @@ $job = json_decode($argv[1], true);
 $order = isset($job['order']) ? Order::query()->findOrFail($job['order']) : null;
 
 $work = match ($job['job']) {
-    'start' => fn () => app(StartOrder::class)->handle($job['user'], new Cart($job['cart']), $job['total'], $job['key']),
+    'start' => fn () => app(StartOrder::class)->handle($job['user'], new Cart($job['cart']), $job['total'], $job['key'], 'simulated'),
     'check' => fn () => app(CheckPayment::class)->handle($order),
     'cancel' => fn () => app(CloseOrder::class)->handle($order, CloseReason::BuyerCancelled),
     'pay' => function () use ($order) {

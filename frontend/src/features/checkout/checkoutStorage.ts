@@ -1,5 +1,6 @@
 import { subtractFromCart, type CartItem } from '../cart/cartStorage'
 import { hasEnded, type Order } from './orders'
+import type { PaymentMethod } from '../cart/useCartCheck'
 
 // One tab, until the order ends: survives a reload and a lost answer.
 const ATTEMPT_KEY = 'ameba.checkout'
@@ -11,9 +12,10 @@ const MAX_AWAITING = 10
 // Used when storage is blocked.
 const memory = new Map<string, string>()
 
-/** The same cart keeps its key, so sending it again never makes a second order. */
-export function idempotencyKeyFor(items: CartItem[]): string {
-  const cart = JSON.stringify([...items].sort((a, b) => a.offerId - b.offerId))
+/** The same cart and payment method keep their key, so sending them again never makes a second order. */
+export function idempotencyKeyFor(items: CartItem[], method: PaymentMethod = 'simulated'): string {
+  // Another method is another attempt: the server replaces the open order (decision 148).
+  const cart = JSON.stringify({ items: [...items].sort((a, b) => a.offerId - b.offerId), method })
   const saved = readJson(sessionStorageOrNull, ATTEMPT_KEY) as { key?: unknown; cart?: unknown } | null
 
   if (saved && saved.cart === cart && typeof saved.key === 'string') return saved.key

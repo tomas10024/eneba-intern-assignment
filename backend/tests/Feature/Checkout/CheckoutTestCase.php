@@ -19,6 +19,9 @@ abstract class CheckoutTestCase extends TestCase
 
     protected User $buyer;
 
+    /** What start() sends as the payment method. */
+    protected string $paymentMethod = 'simulated';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -66,6 +69,7 @@ abstract class CheckoutTestCase extends TestCase
             'items' => array_map(fn (int $offer) => ['offer_id' => $offer, 'quantity' => $cart[$offer]], array_keys($cart)),
             'shown_total_cents' => $total,
             'idempotency_key' => $key ?? (string) Str::uuid(),
+            'payment_method' => $this->paymentMethod,
         ]);
     }
 

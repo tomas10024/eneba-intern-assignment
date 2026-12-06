@@ -4,8 +4,6 @@ namespace App\Providers;
 
 use App\Http\VisitorAddress;
 use App\Keys\KeyVault;
-use App\Payments\PaymentProvider;
-use App\Payments\PaymentProviders;
 use App\Payments\StripeProvider;
 use App\Payments\StripeWebhook;
 use App\Payments\WebhookHandler;
@@ -23,8 +21,6 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(WebhookSignature::class, fn () => new WebhookSignature(config('payments.simulated.webhook_secret')));
         $this->app->bind(StripeProvider::class, fn () => new StripeProvider(config('payments.stripe.secret_key')));
         $this->app->bind(StripeWebhook::class, fn ($app) => new StripeWebhook($app->make(WebhookHandler::class), config('payments.stripe.webhook_secret')));
-        // The provider for new orders. An existing order asks PaymentProviders for its own.
-        $this->app->bind(PaymentProvider::class, fn ($app) => $app->make(PaymentProviders::class)->current());
     }
 
     public function boot(): void

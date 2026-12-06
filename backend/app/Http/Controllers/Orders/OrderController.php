@@ -40,6 +40,7 @@ class OrderController
             $request->cart(),
             $request->validated('shown_total_cents'),
             strtolower($request->validated('idempotency_key')),
+            $request->validated('payment_method'),
         );
 
         return response()->json(OrderJson::full($order), $order->wasRecentlyCreated ? 201 : 200);

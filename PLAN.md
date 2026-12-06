@@ -206,7 +206,7 @@ refund_pending -> refunded
 - Same cart with an open order: resume it. Different cart: close the old order, then create a new one. If the old order turns out paid or the provider does not answer, stop and show the old order
 - Back from the payment page: the reservation stays, with "Continue payment" and "Cancel"
 - Price changed or offer sold out: show it, suggest the next offer, require confirmation
-- With Stripe: cards only, minimum total 0.50 euro
+- With Stripe: payment methods are chosen in Stripe's dashboard (decision 147), minimum total 0.50 euro
 - At most 5 of one offer and 10 keys per order
 - Refunds use an idempotency key; unfinished ones retry on webhooks, order page visits and after other visitors' requests
 - A late payment first reserves free keys, then sells them in the same transaction. The old keys may belong to someone else

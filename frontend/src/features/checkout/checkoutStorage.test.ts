@@ -28,6 +28,8 @@ test('the same cart keeps its key, in any order', () => {
 test('another cart and a finished order get a new key', () => {
   const key = idempotencyKeyFor([{ offerId: 1, quantity: 1 }])
   expect(idempotencyKeyFor([{ offerId: 1, quantity: 2 }])).not.toBe(key)
+  // Another payment method is another attempt.
+  expect(idempotencyKeyFor([{ offerId: 1, quantity: 2 }], 'stripe')).not.toBe(idempotencyKeyFor([{ offerId: 1, quantity: 2 }]))
 
   const second = idempotencyKeyFor([{ offerId: 1, quantity: 2 }])
   forgetIdempotencyKey()

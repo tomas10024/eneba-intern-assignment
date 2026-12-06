@@ -7,16 +7,22 @@ use Illuminate\Contracts\Container\Container;
 use LogicException;
 
 /**
- * New orders use the provider in the PAYMENT_PROVIDER setting (decision 146).
- * An order always stays with the provider it started with, also after the setting changes.
+ * The buyer picks the provider at checkout (decision 148). An order always stays with the one it started with.
  */
 class PaymentProviders
 {
     public function __construct(private Container $container) {}
 
-    public function current(): PaymentProvider
+    /**
+     * The simulated provider always, Stripe once both of its keys are set.
+     *
+     * @return list<string>
+     */
+    public function available(): array
     {
-        return $this->named((string) config('payments.provider'));
+        $hasStripe = filled(config('payments.stripe.secret_key')) && filled(config('payments.stripe.webhook_secret'));
+
+        return $hasStripe ? ['simulated', 'stripe'] : ['simulated'];
     }
 
     public function for(Order $order): PaymentProvider
@@ -29,7 +35,7 @@ class PaymentProviders
         return match ($name) {
             'simulated' => $this->container->make(SimulatedProvider::class),
             'stripe' => $this->container->make(StripeProvider::class),
-            default => throw new LogicException("Unknown payment provider \"{$name}\". PAYMENT_PROVIDER must be simulated or stripe."),
+            default => throw new LogicException("Unknown payment provider \"{$name}\"."),
         };
     }
 }

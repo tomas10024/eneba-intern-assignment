@@ -11,7 +11,7 @@ class CartController
 {
     public function check(CartRequest $request, CartCheck $cartCheck, PaymentProviders $providers): JsonResponse
     {
-        // The checkout page names the payment method (decision 146).
-        return response()->json([...$cartCheck->describe($request->cart()), 'payment_provider' => $providers->current()->name()]);
+        // The checkout page offers these payment methods (decision 148).
+        return response()->json([...$cartCheck->describe($request->cart()), 'payment_methods' => $providers->available()]);
     }
 }
