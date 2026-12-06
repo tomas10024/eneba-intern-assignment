@@ -10,7 +10,7 @@ const GAME = 'Elden Ring (PC) Steam Key GLOBAL'
 const newEmail = () => `buyer-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`
 
 async function search(page: Page, text: string) {
-  const box = page.getByRole('searchbox', { name: 'Search' })
+  const box = page.getByRole('combobox', { name: 'Search' })
   // On a phone the box opens from an icon.
   if (!(await box.isVisible())) await page.getByRole('button', { name: 'Search' }).click()
   await box.fill(text)
@@ -72,11 +72,29 @@ test('sign out and sign in again', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible()
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(PASSWORD)
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 
   await expect(page.getByText(email)).toBeVisible()
   await page.getByRole('link', { name: 'Orders', exact: true }).click()
   await expect(page.getByText('No orders here yet.')).toBeVisible()
+})
+
+test('the demo buyer gets in with one click, and search suggestions open with the keyboard', async ({ page }) => {
+  // Decision 150: the shared demo buyer already has a finished order.
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Sign in as demo buyer' }).click()
+  await expect(page.getByText('demo@example.com')).toBeVisible()
+  await page.getByRole('link', { name: 'Orders', exact: true }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Elden Ring' }).first()).toContainText('Complete')
+
+  // Decision 151: Down highlights the first suggestion while typing goes on in the box, Enter opens it.
+  const box = page.getByRole('combobox', { name: 'Search' })
+  await box.fill('eldn ring')
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await box.press('ArrowDown')
+  await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+  await box.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: "Results for 'Elden Ring'" })).toBeVisible()
 })
 
 test('the home page blocks load, and an opened product appears in "Recently viewed"', async ({ page }) => {

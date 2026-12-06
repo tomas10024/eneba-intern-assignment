@@ -79,6 +79,28 @@ test('signing in opens the remembered page and Back does not return to the form'
   await heading('Store')
 })
 
+test('the demo button signs in as the shared demo buyer and opens the remembered page', async () => {
+  answers['/api/login/demo'] = () => Response.json({ email: 'demo@example.com' })
+  open('/login?next=/orders')
+
+  expect(await screen.findByText(/Email demo@example.com, password ameba-demo-2026/)).toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: 'Sign in as demo buyer' }))
+
+  await heading('Orders')
+  expect(screen.getByText('demo@example.com')).toBeInTheDocument()
+  expect(calls.find((call) => call.path === '/api/login/demo')?.body).toBeUndefined()
+})
+
+test('a demo sign in that fails says why', async () => {
+  answers['/api/login/demo'] = () => Response.json({ message: 'Too many attempts. Try again in 60 seconds.' }, { status: 429 })
+  open('/login')
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Sign in as demo buyer' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts')
+  expect(client.getQueryData(USER_KEY)).toBeNull()
+})
+
 test('a return address on another site is ignored', async () => {
   answers['/api/login'] = buyer
   const router = open(`/login?next=${encodeURIComponent('/..//example.com')}`)

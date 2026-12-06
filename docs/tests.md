@@ -4,9 +4,9 @@ Decisions 137 to 140. Every kind of test runs locally and in the GitHub check on
 
 | Kind | Tool | Where | How many |
 |---|---|---|---|
-| Backend | PHPUnit on real Postgres (`ameba_test`) | `backend/tests` | 414 |
-| Frontend | Vitest with jsdom, a fake server that refuses unknown requests | `frontend/src/**/*.test.ts(x)` | 195 |
-| Journeys in a browser | Playwright with Chromium | `frontend/e2e` | 3 journeys, the main one also at phone size |
+| Backend | PHPUnit on real Postgres (`ameba_test`) | `backend/tests` | 421 |
+| Frontend | Vitest with jsdom, a fake server that refuses unknown requests | `frontend/src/**/*.test.ts(x)` | 203 |
+| Journeys in a browser | Playwright with Chromium | `frontend/e2e` | 4 journeys, the main one also at phone size |
 
 ## Run them
 
@@ -33,7 +33,7 @@ No minimum is enforced (decision 137). Every line that no test ran got a test, o
 | Side | Lines | Branches |
 |---|---|---|
 | Backend | 99.9 % | not measured by pcov |
-| Frontend | 100 % | 95.4 % |
+| Frontend | 100 % | 95.5 % |
 
 **Not tested, on purpose:**
 
@@ -58,6 +58,7 @@ No minimum is enforced (decision 137). Every line that no test ran got a test, o
 |---|---|---|
 | Search "eldn ring", open Elden Ring, Buy now, cart, checkout, create an account, pay, reveal the key, find it in Orders as "Complete", cart empty | yes | yes |
 | Create an account, sign out, sign in again, Orders is empty | yes | |
+| Sign in as the demo buyer with one click, find its finished order; Down and Enter in search suggestions | yes | |
 | Home page blocks have content; an opened product appears in "Recently viewed" | yes | |
 
 Each journey makes new accounts, so runs never depend on each other or on order. A failed run in the GitHub check uploads the Playwright report, screenshots, traces and the Laravel log.

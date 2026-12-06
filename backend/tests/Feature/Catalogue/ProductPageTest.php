@@ -11,10 +11,12 @@ class ProductPageTest extends CatalogueTestCase
     {
         DB::table('platforms')->where('id', 1)->update(['works_on' => '{Windows}', 'activation_steps' => '{"Open Steam","Type in the key, \"quoted\""}', 'notice' => 'Steam only']);
         DB::table('games')->where('id', 1)->update(['publisher' => 'Alpha Games', 'languages' => '{English,"Spanish - Spain"}',
-            'system_requirements' => json_encode(['minimum' => ['memory' => '8 GB RAM']]), 'rating' => 4.56, 'rating_count' => 12]);
+            'system_requirements' => json_encode(['minimum' => ['memory' => '8 GB RAM']]), 'rating' => 4.56, 'rating_count' => 12,
+            'cover_motif' => 'sword', 'cover_pattern' => 'fantasy']);
 
         $this->getJson('/api/products/alpha-steam')->assertOk()
             ->assertJsonPath('title', 'Alpha Steam')
+            ->assertJsonPath('cover', ['title' => 'Alpha', 'color' => '#112233', 'pattern' => 'fantasy', 'motif' => 'sword'])
             ->assertJsonPath('type', 'game')
             ->assertJsonPath('edition', 'Standard')
             ->assertJsonPath('platform', ['name' => 'Steam', 'slug' => 'steam', 'works_on' => ['Windows'],

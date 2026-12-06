@@ -13,6 +13,11 @@ export function useSignIn() {
   return useBecomeUser<SignInValues>('/login')
 }
 
+/** Needs no password: the server knows the demo buyer (decision 150). */
+export function useDemoSignIn() {
+  return useBecomeUser<void>('/login/demo')
+}
+
 export function useRegister() {
   return useBecomeUser<RegisterValues>('/register')
 }

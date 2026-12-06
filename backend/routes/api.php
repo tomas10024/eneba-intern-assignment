@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\DemoSignInController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\SignInController;
 use App\Http\Controllers\Auth\SignOutController;
@@ -57,6 +58,7 @@ Route::middleware('visitor')->group(function (): void {
     Route::middleware(RequireSession::class)->group(function (): void {
         Route::post('/register', RegisterController::class);
         Route::post('/login', SignInController::class);
+        Route::post('/login/demo', DemoSignInController::class);
         Route::post('/logout', SignOutController::class);
     });
 

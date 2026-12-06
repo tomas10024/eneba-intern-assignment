@@ -21,9 +21,12 @@ class CatalogueSeeder extends Seeder
 
     private Randomizer $random;
 
-    public function run(TextNormalizer $normalizer): void
+    private Covers $covers;
+
+    public function run(TextNormalizer $normalizer, Covers $covers): void
     {
         $this->store = require __DIR__.'/data/store.php';
+        $this->covers = $covers;
         $this->random = new Randomizer(new Mt19937(2026));
 
         $regions = $this->regions();
@@ -113,15 +116,19 @@ class CatalogueSeeder extends Seeder
                 'platforms', 'genres', 'aliases', 'editions', 'description'], $row);
 
             $slug = Str::slug($game['title']);
-            $game['id'] = DB::table('games')->insertGetId([
+            // Decision 152: a drawn cover where there is one, otherwise the same random colour and pattern as before.
+            $cover = $this->covers->for($game['title'], $game['genres']) ?? [
+                'cover_color' => $this->pick('cover_colors', $slug),
+                'cover_pattern' => $this->pick('cover_patterns', $slug),
+                'cover_motif' => null,
+            ];
+            $game['id'] = DB::table('games')->insertGetId([...$cover,
                 'type' => $game['type'],
                 'title' => $game['title'],
                 'normalized_title' => $normalizer->normalize($game['title']),
                 'slug' => $slug,
                 'description' => $game['description'],
                 'developer' => $game['developer'],
-                'cover_color' => $this->pick('cover_colors', $slug),
-                'cover_pattern' => $this->pick('cover_patterns', $slug),
                 'released_on' => $game['released_on'],
             ]);
 

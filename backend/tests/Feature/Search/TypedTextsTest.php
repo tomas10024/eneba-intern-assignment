@@ -3,7 +3,8 @@
 namespace Tests\Feature\Search;
 
 use App\Search\ProductSearch;
-use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\CatalogueSeeder;
+use Database\Seeders\OfferSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -92,7 +93,8 @@ class TypedTextsTest extends TestCase
 
     public function test_typed_texts_find_the_right_game_first(): void
     {
-        $this->seed(DatabaseSeeder::class);
+        // The store only: the demo buyer's checkout refuses to run inside the test's transaction.
+        $this->seed([CatalogueSeeder::class, OfferSeeder::class]);
         $search = app(ProductSearch::class);
         $failures = [];
 

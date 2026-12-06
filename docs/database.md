@@ -84,7 +84,8 @@ CREATE TABLE games (
     rating            numeric(3,2) NULL CHECK (rating BETWEEN 1 AND 5),
     rating_count      integer NOT NULL DEFAULT 0 CHECK (rating_count >= 0),
     cover_color       text NOT NULL CHECK (cover_color ~ '^#[0-9a-f]{6}$'),
-    cover_pattern     text NOT NULL,
+    cover_pattern     text NOT NULL,     -- a plain pattern, or the scene behind a drawn symbol (decision 152)
+    cover_motif       text NULL,         -- a symbol the frontend draws, like 'sword' (B79)
     released_on       date NOT NULL,
     created_at        timestamptz NOT NULL DEFAULT now(),
     updated_at        timestamptz NOT NULL DEFAULT now(),
@@ -372,6 +373,8 @@ CREATE INDEX ON product_views (guest_id, viewed_at DESC);
 - **Home page blocks** (decision 133) were changed on 4 December by the migration `change_home_page_blocks`: new types, one row per type and a "Show all" address. It replaced the 6 old rows of the public database with the same list the seeders use.
 - **The genre "RPG"** (B41) was renamed from "Role-playing" by the migration `rename_role_playing_to_rpg`, also in the search text. It had first been put into `add_product_page_details` after the public database had run it, so it never ran there (B72).
 - **Where the buyer pays** (`orders.payment_url`, B75) was added by the migration `add_payment_url_to_orders`. Orders that already had a simulated session got `/pay/<session>`.
+- **Drawn covers** (`games.cover_motif`, decision 152) were added on 6 December by the migration `add_drawn_covers`. It also gives existing games their symbol, colour and scene, with the same class the seeder uses (`Covers`). Rolling it back puts the plain pattern `dots` back, not the old random colours.
+- **The demo buyer** (decision 150) is added by the seeder on every start when it is missing, also to a store that already has games.
 - **One visitor signs in:** their guest views move to the user. If both exist for a product, keep the newer time.
 - **Views per visitor:** only the newest 20 are kept (B53).
 - **Changing `GAME_KEY_SECRET` later:** sold keys would have to be encrypted again, which the K6 trigger refuses. It must be switched off for that one migration.

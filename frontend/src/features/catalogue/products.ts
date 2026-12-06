@@ -3,7 +3,8 @@ export type Product = {
   title: string
   platform: string
   region: { name: string; is_usable: boolean }
-  cover: { title: string; color: string; pattern: string }
+  // motif: a drawn symbol (decision 152). pattern: its background scene, or a plain pattern without a motif.
+  cover: { title: string; color: string; pattern: string; motif?: string | null }
 }
 
 export type ProductCardData = Product & {

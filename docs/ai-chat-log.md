@@ -4836,3 +4836,613 @@ After your commit deploys, should I try checkout on the public site with a throw
 - Read: scripts\chat_log.py
 - Edited: scripts\chat_log.py
 - Ran: Regenerate the chat log and recheck for the user name
+- Ran: Read the browser journey results
+
+*AI summary box:* Stripe hosted Checkout in test mode now sits next to the simulated provider, and the setting PAYMENT_PROVIDER picks one. The "RPG" fix and the chat log are also done. All checks pass: 410 backend tests, 194 frontend tests and 4 browser journeys. Nothing is committed yet, and Stripe has never been called for real, only a fake of it.
+
+**AI:** Stripe hosted Checkout in test mode is built. It has only been tested against a fake Stripe I wrote; no real Stripe account has been called yet. All checks pass: 410 backend tests, the backend style check, 194 frontend tests and all 4 browser journeys.
+
+**How it works**
+- **Setting:** `PAYMENT_PROVIDER` chooses `simulated` or `stripe` for new orders. Without it, everything stays on the simulated provider, so deploying changes nothing until you switch.
+- **Paying:** with Stripe on, the checkout shows "Card, Stripe test mode" and sends the buyer to Stripe's own page. Afterwards Stripe sends them back to the order page, which checks the payment with Stripe. Stripe's message to our server (the webhook) is checked against its signature, and it only starts that same check.
+- **Existing orders:** each order keeps the provider it started with, so switching the setting never breaks an open order.
+- **Safety:** only Stripe test keys are accepted, never live ones. A refund is never made twice. While Stripe isn't answering, the keys stay reserved.
+- **Payment address:** a new migration stores where each order is paid. Orders that already exist get their simulated payment address.
+
+**Tests:** 30 new backend tests use a fake Stripe in memory, so no keys or network are needed. There are 4 new frontend tests. The browser journeys stay on the simulated provider, because the GitHub check has no Stripe account.
+
+**Docs**
+- Decision 146 (your choice), and B73 to B77 for the choices I made while building.
+- `docs/deployment.md` has a new step 9 with what to do in Stripe and Render.
+- Also updated: README, `docs/database.md`, `docs/tests.md`, `render.yaml` and `.env.example`.
+
+**After you commit, if you want Stripe live on the public site** (step 9 in `docs/deployment.md`):
+1. Create a Stripe account and stay in test mode. No bank card is needed.
+2. Copy the `sk_test_…` key.
+3. Add a webhook to `https://eneba-intern-assignment-seven.vercel.app/api/payments/stripe/webhook`, sending `checkout.session.completed` and `checkout.session.expired`. Copy its `whsec_…` signing secret.
+4. In Render, set `PAYMENT_PROVIDER=stripe` and the two values from steps 2 and 3.
+5. Pay with the test card `4242 4242 4242 4242`.
+
+**Chat log:** I regenerated it and scanned it. It contains no email, no Windows user name and no secrets. While doing that I found the script let one `--user` name through, and fixed it. It doesn't include this last part of the conversation; to get that in, run `scripts/chat_log.py` once more just before your final commit.
+
+Should I commit these changes now, or will you look them over first?
+
+**Owner:** haha, caught you, i started getting invalid_request_error - payment_method_types, turns out that parameter is deprecated, but the fix was easy, i had to remove this 'payment_method_types' => ['card'], so now i just can control that in stripe dashboard. Also you should have left both options, the one before where we had choices to fail on demand, also i think i had found some problems, but need to test that deeper.
+
+- Ran: See your change and where card-only is mentioned
+
+**AI:** Your fix is committed, and the line is gone. Checking that the Stripe tests still pass with it:
+
+- Ran: Show recent commits and run the Stripe tests
+
+**AI:** The Stripe tests still pass with your change (30 of 30). Sorry about that parameter: my fake Stripe accepted anything, so only real Stripe could catch it. I'm logging your fix now.
+
+- Edited: docs\decisions.md
+- Ran: Update the plan's Stripe note
+
+**AI asks:**
+
+- You want both payment methods back: the simulated page (with its fail-on-demand buttons) and Stripe. How should the checkout offer them?
+  - *Buyer picks (Recommended)*: Two choices on the checkout page: "Simulated payment" always, "Card, Stripe test mode" only when the Stripe keys are set. The PAYMENT_PROVIDER setting goes away. Pros: reviewers can try both, nothing to switch in Render. Cons: the order request gets a method field, a few more tests.
+  - *Buyer picks, setting preselects*: Same two choices, but PAYMENT_PROVIDER decides which one is ticked first. Pros: you choose what a reviewer sees first. Cons: one more setting to keep right.
+- Payment methods are now chosen in Stripe's dashboard. Some methods (bank debits, vouchers) say "complete" but the money comes days later. Our code then keeps the keys reserved and the order waits. How should we handle that?
+  - *Only instant methods (Recommended)*: In Stripe's dashboard keep cards and wallets (Apple Pay, Google Pay, Link) and turn off methods that take days. I write this into the setup steps. Pros: nothing new to build. Cons: depends on the dashboard being set right.
+  - *Handle slow methods too*: React to Stripe's "money arrived later" and "failed later" messages, and show "waiting for your bank" on the order page. Pros: works with any method. Cons: new order states and tests, a few hours.
+
+**Owner answers:** (1) Buyer picks (Recommended) (2) Only instant methods (Recommended)". You can now continue with these answers in mind
+
+**AI:** Both noted: the buyer picks at checkout, and only instant methods are switched on in Stripe. Logging both choices, then reading the checkout code.
+
+- Edited: docs\decisions.md
+- Ran: Read order hooks, checkout page and the order request
+- Ran: Find every place the provider setting is used
+- Ran: Read how the attempt key is made
+
+**AI:** I'm building it so the buyer picks the method. Each method also gets its own attempt key, so switching from simulated to Stripe replaces the open order instead of reusing it.
+
+- Ran: Read the parts of tests to change
+- Ran: Read the Stripe test setup and start order signatures
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec8.json
+- Ran: Apply the backend changes for picking a method
+- Ran: Check leftover uses of the removed binding
+- Ran: Remove the unused import and run checkout tests
+- Ran: Find the order start call in the parallel worker
+
+**AI:** The parallel tests call the order code directly and needed the new payment method argument. Fixing that, then the frontend.
+
+- Ran: Pass the method in the parallel worker and rerun
+
+**AI:** Backend passes (262 checkout and database tests). Now the checkout page offers both choices.
+
+- Ran: Read the checkout submit and method markup
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec9.json
+- Ran: Apply the frontend changes for picking a method
+- Ran: Add the type import and run checks and checkout tests
+
+**AI:** Frontend checks pass (49 checkout tests). Now updating the setup steps and docs: no more `PAYMENT_PROVIDER`, plus the instant-methods step in Stripe's dashboard.
+
+- Ran: Read the Stripe setup step and remaining setting mentions
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec10.json
+- Ran: Apply the documentation changes
+
+**AI:** Docs updated. Running the full checks: backend, frontend and browser journeys.
+
+- Ran: Run backend style check, all tests and coverage
+- Ran: Run frontend coverage and build
+
+**AI:** Frontend: 195 tests pass, all lines covered, build is fine. Waiting on the backend before running the browser journeys.
+
+- Ran: Read the backend results
+- Ran: Show the untested Stripe line
+
+**AI:** One line has no test now: the Stripe provider's name, which no code reads any more. I'm adding a check that an order's stored provider leads back to Stripe.
+
+- Ran: Add the provider name check and rerun Stripe tests
+- Ran: Run the browser journeys locally
+
+**AI:** Journeys pass. Updating the test counts in the docs.
+
+- Ran: Update test counts and the Stripe note
+
+*AI summary box:* The checkout now offers both methods: the simulated page with its fail-on-demand buttons, and Stripe once both keys are set. The PAYMENT_PROVIDER setting is gone. All checks pass: 414 backend tests, 195 frontend tests and 4 browser journeys. Nothing is committed, and it has not been tried against real Stripe.
+
+*AI summary box:* The checkout now offers both methods: the simulated page with its fail-on-demand buttons, and Stripe once both keys are set. The PAYMENT_PROVIDER setting is gone. All checks pass: 414 backend tests, 195 frontend tests and 4 browser journeys. Nothing is committed, and it has not been tried against real Stripe.
+
+**AI:** You caught it, fair enough. My fake Stripe accepted any parameter, so only real Stripe could show that `payment_method_types` gets refused. Your fix is in and the Stripe tests still pass with it. I logged it as decision 147 and wrote that into `docs/tests.md`.
+
+**Both payment methods are back** (decision 148):
+- **Checkout:** shows "Simulated payment" (the page with the buttons that fail on demand) as the first choice. "Card, Stripe test mode" appears under it once both Stripe keys are set in Render.
+- **`PAYMENT_PROVIDER` is gone.** If you already added it in Render, it's no longer read and you can delete it.
+- **Switching method:** if a buyer starts with one method, goes back and picks the other, the open order is cancelled and a new one starts. Each method gets its own attempt key, so a repeated click still makes only one order.
+- **Fallback:** if Stripe is switched off while the checkout page is open, it falls back to the simulated payment.
+
+**Slow payment methods** (decision 149): setup step 4 in `docs/deployment.md` now says to keep only cards and wallets in Stripe's dashboard. Bank debits and vouchers mark the session "complete" days before the money arrives, and the order would wait that long with its keys reserved.
+
+**Checks:** all pass.
+- Backend: 414 tests and the style check.
+- Frontend: 195 tests, with 100% line coverage, and the build.
+- Browser journeys: all 4.
+
+New tests cover switching between the methods, Stripe only being offered with both keys, and falling back when Stripe disappears. None of this has been tried against real Stripe; that still needs your test payment.
+
+Nothing is committed yet. When you've tested deeper, tell me the problems you found and what you saw, and I'll look at them.
+
+## Sunday 6 December 2026
+
+**Owner:** i think i was wrong, we will discuss the flow how stuff works later. I reviewed your decisions, and i think we should change some, B7: we should have a demo account so reviewers dont have to spend time. B49 was also wrong, arrows, enter keys should work.
+i think we could do something with B23 too, improve the covers, so they are drawn with svg for example, so the cover matches the game more.
+
+- Ran: Read the three decisions and cover-related ones
+- Ran: List the cover, search and sign-in code
+- Ran: Read the cover component and the seed data for covers
+- Ran: Read the game list in the seed data
+- Ran: Read the game rows and the search box keyboard code
+
+**AI:** I've read the three decisions and the code behind them. Each has a couple of reasonable ways to go, so here are the choices:
+
+**AI asks:**
+
+- Demo account (replaces B7): how should a reviewer get in without registering?
+  - *One shared, with history (Recommended)*: A "Sign in as demo buyer" button on the sign-in page, plus its email and password in the README. The seeders create it with one finished order and a revealed key, so Orders is not empty. Pros: one click, shows order history at once. Cons: every reviewer shares it and sees the others' orders; the password is public (the account holds only fake keys).
+  - *A fresh demo per click*: The button makes a new throwaway account each time and signs in, no password shown anywhere. Pros: each reviewer starts clean, nothing shared, no known password. Cons: empty order history at first; accounts pile up (a cleanup would remove old ones).
+  - *Shared, no button*: Only an email and password in the README and under the sign-in form. Pros: least code. Cons: reviewers still type it.
+- Search suggestions keyboard (replaces B49): how should arrows and Enter work?
+  - *Arrows highlight, focus stays (Recommended)*: Down and Up move a highlight through the text suggestions and the products while the cursor stays in the search box; Enter opens the highlighted one, or searches the typed text if nothing is highlighted; Escape closes. The standard screen reader pattern (combobox), and how Eneba feels. Cons: a bit more code and tests.
+  - *Arrows move focus into the list*: Down moves the real focus onto the first link, then between links; Enter follows the link. Pros: less code. Cons: typing more letters needs a jump back to the box; less standard for screen readers.
+- Covers (replaces B23): how far should the drawn SVG covers go to match each game?
+  - *Motif per game (Recommended)*: Each of the 80 games gets a motif chosen by hand from about 25 drawn SVG symbols (sword, neon city, car, skull, spaceship, ball, crown…), on its colour, with a background that fits its genre and the title in big type. Pros: clearly about that game, no artwork rights issue, one evening of work. Cons: games that share a motif look related.
+  - *Genre scenes only*: About 12 SVG scenes, one per main genre (fantasy, racing, shooter, horror, sports…), picked automatically from the game's genres. Pros: quickest, works for any new game. Cons: many games look alike, matches the genre more than the game.
+  - *One drawing per game*: 80 separate SVG drawings. Pros: every cover unique. Cons: most work by far (a day or more), uneven quality, large files.
+
+**Owner answers:** (1) One shared, with history (Recommended) (2) Arrows highlight, focus stays (Recommended) (3) Motif per game (Recommended)". You can now continue with these answers in mind
+
+**AI:** All three agreed. Logging them as decisions 150 to 152, then starting with the demo account.
+
+- Ran: Find where to add the new decisions
+- Ran: Add decisions 150 to 152
+- Ran: Mark the three old choices as replaced
+
+**AI:** Now the demo account. First checking how sign-in limits and seeding on each deploy work, so the demo account can't be locked out and gets created on the public site too.
+
+- Ran: Read seeding at start and the sign-in limiter
+- Ran: Read the sign-in limiter and controller
+- Ran: Read the cart, reveal, user and seed test details
+- Ran: Read seed test counts and fingerprint, and key reveal
+- Ran: Read the sign-in form and its actions
+- Ran: Find the sign-in page
+- Ran: Check where checkout sends a signed-out buyer
+
+**AI:** Checkout sends signed-out buyers to the sign-in page, so the demo button goes there. Writing the backend part now.
+
+- Ran: Add the session starter, demo sign-in and demo seeder
+- Ran: Check registration for the same sign-in steps
+- Ran: Read the registration controller body
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec11.json
+- Ran: Wire the demo sign-in and seeding
+
+**AI:** Backend wired. Now its tests, modelled on the existing sign-in tests.
+
+- Ran: Read an existing sign-in test for setup
+- Ran: Read the auth and limits test setup
+- Ran: Add demo tests and run the auth and seed tests
+- Ran: Read the committing test helper
+
+**AI:** I'll switch the seed tests to the same "really commit, empty afterwards" helper the checkout tests use, and redo the test edit with a spec file.
+
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec12.json
+- Ran: Apply the test edits and rerun
+- Ran: See what differs in the two failing tests
+
+**AI:** Two test mistakes of mine. The key check expected every key to be unsold, but the demo order sells one. And emptying `users` also emptied every key, through the database links. Fixing both tests:
+
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec13.json
+- Ran: Fix the seed tests and rerun
+
+**AI:** Backend demo account works (11 seed and demo tests pass). Creating it in the local database too, then adding the button to the sign-in page.
+
+- Ran: Seed the demo buyer locally and read auth test setup
+- Ran: Read the auth test helpers and sign-in tests
+- Ran: Add the demo button with tests and run them
+
+**AI:** Demo button works (35 auth tests pass). Next, the keyboard in search suggestions.
+
+- Ran: Check the sign-in markup and read the search box
+
+**AI:** Prettier reformatted the sign-in page in a style this project doesn't use (double quotes, semicolons). I'm rewriting that file in the project's own style.
+
+- Ran: Check for a formatter config and changed files
+- Wrote: frontend\src\pages\SignInPage.tsx
+- Ran: Recheck the sign-in page and list the search tests
+
+**AI:** Now the search box. The cursor stays in the box, the up and down arrows move a highlight, and Enter opens the highlighted item. Screen readers hear which item is highlighted. Writing it:
+
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec15.json
+- Ran: Apply the keyboard changes and run search tests
+
+**AI:** Most search tests look the box up by its old role ("searchbox"), which is now "combobox". I'm updating them, and renaming the shared list so the linter sees it's a reference.
+
+- Ran: Find tests using the old search box role
+- Ran: Show the old role lookups and search test helpers
+- Ran: Read the existing suggestion tests
+- Ran: List link and list lookups in the search tests
+- Ran: Update roles in tests, rename the reference and rerun
+
+**AI:** All 16 search tests pass again. Adding tests for the keyboard itself:
+
+- Ran: Add keyboard tests and run them
+- Ran: Check the regex written into the test
+
+**AI:** Search keyboard works (19 search tests pass). Now the covers. I'm checking where cover data comes from and what the database allows.
+
+- Ran: Find cover data, its limits and where covers are drawn
+- Ran: List every game with its type and genres
+- Wrote: backend\database\seeders\data\covers.php
+- Ran: Read how product details are filled
+
+<details><summary>The conversation got too long here. The AI continued from this summary it wrote of the part before.</summary>
+
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summary:
+1. Primary Request and Intent:
+   - **Project:** "Ameba", an Eneba-style game key marketplace (buyer side) for the Eneba Intern Assignment 2027.
+     - Stack: React + TypeScript (Vite), Laravel 13 (PHP 8.4), Postgres 17.
+     - Deployed: Vercel at https://eneba-intern-assignment-seven.vercel.app, Render (ameba-api.onrender.com), Neon.
+   - **Done earlier in this session:**
+     - Sunday reserve work.
+     - The RPG migration fix (B72).
+     - Stripe hosted Checkout (146).
+     - The user's fix removing `payment_method_types` (147).
+     - Both payment methods, picked by the buyer at checkout (148).
+     - Only instant Stripe methods in Stripe's dashboard (149).
+     - The user committed all of this; the latest commit is 3950732 "fix: add old payment type back".
+     - The user said: "i think i was wrong, we will discuss the flow how stuff works later."
+   - **Current request (user):**
+     - "B7: we should have a demo account so reviewers dont have to spend time."
+     - "B49 was also wrong, arrows, enter keys should work."
+     - "i think we could do something with B23 too, improve the covers, so they are drawn with svg for example, so the cover matches the game more."
+     - The user's choices:
+       - **Demo:** "One shared, with history (Recommended)".
+       - **Keyboard:** "Arrows highlight, focus stays (Recommended)".
+       - **Covers:** "Motif per game (Recommended)". Each of the 80 games gets a hand-picked motif from about 25 drawn SVG symbols, on its colour, with a background that fits its genre and the title in big type.
+   - **Standing rules from the user:**
+     - "you dont give final decisions, i do". Give ranked options with pros and cons.
+     - "dont use abbreviations everywhere".
+     - Log every decision and its reason in `docs/decisions.md`. Choices only the AI made go under "Made while building" as B numbers. A replaced entry is marked "**Replaced by N.**".
+     - "i dont want to type in my bank cards."
+     - Never commit or push unless asked; the user commits.
+     - The user's email is private.
+     - Don't create accounts or enter real secrets.
+     - Check the chat log for secrets and personal data before publishing.
+     - "im definitely doing testing myself". The user tests the public site by hand; I only do read-only checks there. This is saved in memory as `owner-tests-public-site.md`.
+     - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+     - Use they/them.
+     - Every turn: `update_plan` goes with the first tool call. Call `wrap_up` before the closing message. Only offer the commit action when the app lists it as available.
+
+2. Key Technical Concepts:
+   - **Payments:**
+     - `PaymentProviders` is a registry with these methods:
+       - `available()` returns `['simulated']`, or `['simulated','stripe']` when both `payments.stripe.secret_key` and `webhook_secret` are filled.
+       - `named($name)` returns the provider for a name.
+       - `for(Order)` returns the order's own provider.
+     - There is no `current()` and no `PAYMENT_PROVIDER` setting any more.
+     - The `PaymentProvider` interface binding was removed.
+     - `StartOrderRequest` requires `payment_method` to be one of `available()`.
+     - `StartOrder::handle($userId, Cart, $shownTotalCents, $idempotencyKey, string $provider)`.
+     - `canResume` also requires the same provider, so another method replaces the open order (it is closed as cart_replaced).
+     - The cart check answer includes `payment_methods`.
+     - The frontend `idempotencyKeyFor(items, method='simulated')` keys on items plus method.
+     - The checkout page shows radio buttons from `payment_methods`. It falls back to simulated if the picked method is no longer offered.
+   - **StripeProvider** calls Stripe through Laravel's HTTP client:
+     - Sessions are at least 31 minutes, rounded up to 5 minutes. The idempotency key is `ameba-session-{orderId}-{expires}`.
+     - Only `sk_test_`/`rk_test_` keys and `cs_test_` session IDs are accepted.
+     - `refund` looks for an existing refund first.
+     - `PaymentPage{sessionId,url}`; `orders.payment_url` was added by migration 000004.
+     - The webhook is `/api/payments/stripe/webhook` and goes through the Vercel address.
+   - **Tests:**
+     - `CommitsToDatabase` really commits and empties the tables afterwards.
+     - `RefreshDatabase` wraps each test in a transaction, and the payment provider refuses to run inside a transaction (`LogicException`).
+   - **ARIA combobox pattern:** the input has `role=combobox`, `aria-activedescendant`, `aria-expanded` and `aria-controls`. The panel holds a listbox with groups and options; options are links with `role=option` and `tabIndex=-1`.
+   - **Edit helper:** `C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\edits.py`.
+     - Usage: `python -I edits.py spec.json`.
+     - The spec is JSON `{path: [[old,new],...]}`, written with the Write tool.
+     - It handles CRLF and checks each old text occurs exactly once.
+     - Bash heredoc python mangles backslashes, so use the Write tool for specs.
+   - **Commands:**
+     - Backend: `MSYS_NO_PATHCONV=1 docker compose exec -T api sh -c "vendor/bin/pint --test; php artisan test ..."`.
+     - Frontend: `npx tsc -b`, `npm run lint`, `npx vitest run`, `npm run coverage`, `npm run build`, `npm run e2e:local`.
+     - **Do NOT run prettier.** It reformats to double quotes and semicolons; the project uses single quotes, no semicolons and long lines.
+
+3. Files and Code Sections (this request):
+   - **docs/decisions.md:**
+     - Added decisions 150, 151 and 152 after 149 in the "Sunday reserve" section.
+     - B7, B23 and B49 are prefixed with "**Replaced by 150.**", "**Replaced by 152.**" and "**Replaced by 151.**".
+     - Earlier: 146 to 149 and B72 to B77.
+     - Planned B78 (not yet written): the demo sign-in sends no password, so wrong passwords can't lock it. It is referenced in the `DemoSignInController` comment.
+   - **backend/config/ameba.php:**
+     ```php
+     // Decision 150: the shared demo buyer. The password is public on purpose: the account holds only fake keys.
+     'demo' => ['email' => 'demo@example.com', 'password' => 'ameba-demo-2026'],
+     ```
+   - **backend/app/Auth/StartUserSession.php (new):** `handle(Request, User)`. It calls `Auth::guard('web')->login($user)` and moves the guest's product views to the user (`Visitor::guestIdOf`, `ProductViews::moveToUser`). `SignInController` and `RegisterController` now use it instead of duplicated code.
+   - **backend/app/Http/Controllers/Auth/DemoSignInController.php (new):**
+     - Calls `$limiter->countDemoSignIn($request)`.
+     - Finds the user by `config('ameba.demo.email')`.
+     - Returns 404 with "There is no demo account here." if missing.
+     - Otherwise starts the session and returns the email as JSON.
+   - **backend/app/Auth/SignInLimiter.php:** added `countDemoSignIn()`. It counts only `sign-in-address:{address}`, 20 per minute.
+   - **backend/routes/api.php:** `Route::post('/login/demo', DemoSignInController::class);` plus its import.
+   - **backend/database/seeders/DemoSeeder.php (new):**
+     - Skips if the demo user exists.
+     - Otherwise creates the user and picks the cheapest active `elden-ring` offer that has an available key.
+     - Then runs the real checkout: `StartOrder::handle(..., 'simulated')`, `SimulatedProvider::pay`, `CheckPayment::handle`, `RevealKey::handle` with the order's single key.
+   - **backend/database/seeders/DatabaseSeeder.php:**
+     - When games exist it warns "There is already a store, so no games were added." Otherwise it runs the catalogue transaction and `ANALYZE`.
+     - It always calls `DemoSeeder` afterwards, outside any transaction.
+     - `production-entrypoint.sh` runs `db:seed` on every start, so production gets the demo buyer on the next deploy.
+   - **backend/tests/Feature/Database/SeedTest.php:**
+     - Now uses `CommitsToDatabase` (`setUp` calls `setUpCommitsToDatabase`).
+     - Added `assertDemoBuyer()`: the order is fulfilled, the game is Elden Ring, and there is 1 key reveal.
+     - Added `test_a_store_filled_before_the_demo_buyer_gets_it`: seeds Catalogue, Offer and Home seeders, then `DatabaseSeeder`.
+     - The key status check is now `['available'=>9999,'sold'=>1]`.
+     - The fingerprint test's `TRUNCATE` list now includes `users`.
+     - Added a `rollBackThrough($migration)` helper.
+   - **backend/tests/Feature/Auth/DemoSignInTest.php (new):** 5 tests.
+     - The button signs in as the demo buyer.
+     - The written-down password works.
+     - Wrong passwords typed by others don't lock the button.
+     - 20 presses a minute are allowed, the 21st gets 429.
+     - Without the demo buyer the answer is 404.
+   - **frontend/src/features/auth/demo.ts (new):** `export const DEMO_BUYER = { email: 'demo@example.com', password: 'ameba-demo-2026' }`.
+   - **frontend/src/features/auth/useAuthActions.ts:** `export function useDemoSignIn() { return useBecomeUser<void>('/login/demo') }`.
+   - **frontend/src/pages/SignInPage.tsx:**
+     - Rewritten in project style after prettier broke it.
+     - Has the `AuthForm`, then a section with heading "Just looking around?" and the text "Use the shared demo buyer. It already has one finished order. Email {DEMO_BUYER.email}, password {DEMO_BUYER.password}."
+     - An error alert, and a button "Sign in as demo buyer" (`secondButton`, "Please wait…" while pending).
+   - **frontend/src/features/auth/auth.test.tsx:** 2 new tests: the demo button signs in and opens the remembered page; a failed demo sign-in says why (429). There are 35 auth tests in total.
+   - **frontend/src/features/search/SearchBox.tsx:**
+     - State: `active` (-1 means none) and `optionsRef = useRef<string[]>([])`.
+     - `close()` also resets `active`. A new page and typing reset `active` too.
+     - `moveHighlight` (input `onKeyDown`):
+       - ArrowDown and ArrowUp call `preventDefault` and open the suggestions.
+       - Down from the last option, or Up from the first, leaves the list (-1). Up from -1 goes to the last option.
+       - Enter with a highlighted target calls `preventDefault`, closes, blurs and navigates to that target.
+     - The input gets `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded={isShown}`, `aria-controls="search-suggestions"` and `aria-activedescendant`.
+     - `SuggestionPanel` takes `{text, searchKey, active, optionsRef}`:
+       - It builds `links`: text results, then `/products/slug`, then the "Show all" address.
+       - An effect sets `optionsRef.current`, and another calls `scrollIntoView?.({block:'nearest'})` on the active option.
+       - Its content is `<div role="listbox" id="search-suggestions" aria-label="Suggestions">` with `ul role="group"` and `li role="presentation"`.
+       - Each Link gets `{id: search-option-N, role:'option', aria-selected, tabIndex:-1}` and the classes `aria-selected:bg-panel` (the "Show all" link uses an outline instead).
+       - The outer `div role="region" aria-label="Search suggestions"` is kept.
+   - **frontend/src/features/search/search.test.tsx:**
+     - Lookups changed: searchbox to combobox, list to group, link to option.
+     - 3 new tests: Down/Up and Enter open a product; Up goes to "Show all", leaving the list, typing clears the highlight, and Enter searches; Down reopens closed suggestions. There are 19 search tests in total.
+   - **frontend/e2e/journeys.spec.ts:** the search box is found as `getByRole('combobox', { name: 'Search' })`.
+   - **Covers (not started in code):**
+     - `frontend/src/features/catalogue/Cover.tsx` uses CSS gradient patterns (rings, triangles, grid, dots, lines, waves), `cover.color` and an HTML title span (container query `@min-[8rem]`).
+     - Cover JSON is built in `backend/app/Catalogue/Offers.php:87`, `ProductPage.php:51` and `Home/HomeBlocks.php:48` (banners: color and pattern only, no title).
+     - `games.cover_pattern` is text with no CHECK; `cover_color` must be `#rrggbb`.
+     - The seeder picks color and pattern from `store.php` lists by slug (`CatalogueSeeder` lines 123–124).
+     - Covers appear in `ProductCard` (`h-26 w-19 sm:h-60`), `SearchBox` (`h-14 w-10`), `CartPage` (`h-28 w-20`), `ProductPage` (`h-48 w-34`), and as `HomeBlocks` banners (`size-full`).
+     - Genres: action, adventure, rpg, shooter, open-world, survival, strategy, simulation, racing, sports, fighting, horror, indie, co-op, puzzle.
+     - The 80 games were listed. Examples: Cyberpunk 2077 (rpg, action, open-world), Elden Ring, Minecraft, Forza Horizon 5, the Resident Evil titles, Civilization VI, DLCs, and 6 gift cards with no genres (Steam ×3, PlayStation, Xbox, Nintendo).
+
+4. Errors and fixes:
+   - **`payment_method_types` refused by real Stripe:** the user found it and removed it. My fake Stripe had accepted it. Logged as 147.
+   - **Python edit with backslashes broke in a bash heredoc:** switched to JSON spec files written with the Write tool.
+   - **The 404 message test failed** (the message is hidden): the test now only checks for 404.
+   - **The SeedTest LogicException** ("inside a transaction"): switched SeedTest to `CommitsToDatabase`.
+   - **The SeedTest key status assertion** expected all keys to be available: changed to 9999 available and 1 sold.
+   - **`TRUNCATE users CASCADE` also emptied game_keys:** that test now seeds the catalogue seeders without `DemoSeeder` instead.
+   - **Prettier reformatted SignInPage.tsx** in the wrong style: I rewrote the file by hand. Never run prettier.
+   - **oxlint "immutability" warning** on writing a prop ref: renamed it to `optionsRef`.
+   - **Search tests failed after the role change:** updated the roles in the tests and in e2e.
+   - **Earlier:** sed fails on CRLF files (use the python helper); the `ParallelTest` worker needed the new `'simulated'` argument in `tests/parallel-worker.php`.
+
+5. Problem Solving:
+   - **Demo account:**
+     - A separate no-password address avoids lockout by people typing wrong passwords.
+     - Seeding runs on every production start, so the existing public database gets the demo buyer on the next deploy.
+     - The local database has been seeded with it.
+   - **Last verified state (all passing):**
+     - Backend: 414 tests (Stripe and both methods), plus the new demo and seed tests: 11 seed and demo tests pass.
+     - Frontend: lint clean; auth tests 35 and search tests 19 pass.
+   - **The full suite has not been rerun after the demo and keyboard changes.**
+
+6. All user messages:
+   - "haha, caught you, i started getting invalid_request_error - payment_method_types, turns out that parameter is deprecated, but the fix was easy, i had to remove this 'payment_method_types' => ['card'], so now i just can control that in stripe dashboard. Also you should have left both options, the one before where we had choices to fail on demand, also i think i had found some problems, but need to test that deeper."
+   - AskUserQuestion answers: "Buyer picks (Recommended)"; "Only instant methods (Recommended)".
+   - "i think i was wrong, we will discuss the flow how stuff works later. I reviewed your decisions, and i think we should change some, B7: we should have a demo account so reviewers dont have to spend time. B49 was also wrong, arrows, enter keys should work. i think we could do something with B23 too, improve the covers, so they are drawn with svg for example, so the cover matches the game more."
+   - AskUserQuestion answers: "One shared, with history (Recommended)"; "Arrows highlight, focus stays (Recommended)"; "Motif per game (Recommended)".
+   - Earlier: "oh, im definitely doing testing myself"; Stripe choice "Stripe hosted Checkout"; earlier standing constraints as listed in section 1.
+
+7. Pending Tasks:
+   - **Covers (step 5 of the plan):** build the SVG covers with a motif per game (decision 152).
+   - **Step 6:**
+     - Write B78 (demo sign-in without a password; DemoSeeder runs the real checkout; SeedTest switched to `CommitsToDatabase`), plus B entries for the cover details.
+     - Update the README:
+       - "Try it" gets the demo account email and password, and the button.
+       - Note that reviewers share the demo account, so one person's checkout can replace another's open order.
+     - Update `docs/tests.md` counts.
+     - Update `docs/database.md` for any new column or migration.
+     - Run the full checks: backend pint and tests with coverage, frontend lint, coverage and build, and `e2e:local`.
+     - Look at the changes in the browser.
+     - Regenerate the chat log at the very end:
+       `python -I scripts/chat_log.py "C:/Users/[user]/.claude/projects/C--Users-[user]-Documents-eneba-intern-assignment/f72e105f-218b-4652-b96f-28ae1d0c4891.jsonl" docs/ai-chat-log.md --email <user email> --user [user]`
+       Then scan it for the email, the user name and secrets.
+     - Call `wrap_up`.
+   - The user will later report payment flow problems they found and "discuss the flow". Wait for them.
+   - Nothing is committed; the user commits.
+
+8. Current Work:
+   - Starting the covers (decision 152).
+   - Just listed all 80 games with their types and genres, to hand-pick motifs.
+   - The plan, which is mine and not yet confirmed in code:
+     - **Data:** add a game motif, either as a new `games.cover_motif` column via a migration such as `2026_12_06_000001_...`, or as a data file `backend/database/seeders/data/covers.php` (slug => motif).
+     - **Background:** pick a genre-based scene (fantasy, city, space, horror, speed, field, war, wild, mind…). It could go into the existing `cover_pattern` column for games, since that column has no CHECK.
+     - **Existing database:** a migration fills both for the public database using a class shared with the seeder (like `ProductDetails`).
+     - **API:** add `motif` to the cover JSON in `Offers.php`, `ProductPage.php` and `HomeBlocks.php` (banners keep their CSS patterns).
+     - **Frontend:** rewrite `Cover.tsx` as SVG.
+       - viewBox about 0 0 100 140, `preserveAspectRatio` slice.
+       - A colour rect, then the genre scene layer, then a big motif symbol drawn as SVG paths (about 25 symbols: sword, crown, skull, car, rocket, planet, neon city, tree, mountain, castle, crosshair, ball, gamepad, card, ghost, flame, lightning, ship, pickaxe, helmet, steering wheel, moon, shield, mask, plane, robot…).
+       - The bottom gradient and the title text stay.
+       - Banners without a motif fall back to the old patterns.
+     - Add backend and frontend tests.
+
+9. Optional Next Step:
+   - Continue the covers for decision 152, which the user chose ("Motif per game (Recommended)") under their request: "improve the covers, so they are drawn with svg for example, so the cover matches the game more."
+   - Concretely:
+     - Pick a motif for each of the 80 listed games (gift cards get a card or platform motif).
+     - Add the data with a migration and seeder class so the public database is filled on deploy.
+     - Extend the cover JSON, and rewrite `frontend/src/features/catalogue/Cover.tsx` as SVG with motif symbols and genre scenes, keeping banners working.
+     - Then do step 6: docs (B78, README demo credentials, tests.md, database.md), full checks, `e2e:local`, chat log regeneration and scan, and `wrap_up`.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: C:\Users\[user]\.claude\projects\C--Users-[user]-Documents-eneba-intern-assignment\f72e105f-218b-4652-b96f-28ae1d0c4891.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+</details>
+
+- Ran: Read games data, seeder, cover component and migrations
+- Ran: Compare cover titles with game titles
+- Ran: Find every use of cover patterns
+- Ran: Find cover users and the colour picker
+- Ran: Read the database seeder, seed test and product page query
+
+**AI:** I'm building the drawn covers now: a `Covers` class with one migration fills each game's motif, colour and genre scene. Then the cover JSON, then the SVG drawings.
+
+- Wrote: backend\database\seeders\Covers.php
+- Wrote: backend\database\migrations\2026_12_06_000001_add_drawn_covers.php
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec20.json
+- Ran: Find the seeder's constructor and fields
+- Ran: Read the seeder's start
+- Ran: Apply backend edits and migrate the local database
+
+**AI:** Cyberpunk's first genre is rpg, so it got the fantasy scene, which clashes with a neon city. I'll let a few games name their own scene.
+
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec22.json
+- Ran: Apply scene overrides and refill local covers
+
+**AI:** Backend is done and the local database now has the motifs. Next, the drawings themselves.
+
+- Wrote: frontend\src\features\catalogue\coverArt.tsx
+- Wrote: frontend\src\features\catalogue\Cover.tsx
+- Ran: Read the product type
+- Ran: Make motif optional, type-check and lint
+
+**AI:** Types and lint pass. Now I'll look at the covers in the browser.
+
+- Ran: Check the preview config and running containers
+- Browser preview_start
+- Browser: 4 steps (computer, navigate, resize_window)
+
+**AI:** The covers render. I'll shrink the page so I can check all the drawings at once.
+
+- Browser: 4 steps (computer, javascript_tool)
+
+**AI:** Most look right. To see all 46 symbols at once, I'll render a temporary gallery page and delete it afterwards.
+
+- Ran: Create a temporary cover gallery page
+- Browser: 3 steps (computer, navigate)
+- Ran: Give gallery covers a fixed size
+- Browser: 5 steps (computer, javascript_tool, navigate)
+- Browser: 3 steps (computer, javascript_tool)
+
+**AI:** Most symbols read well. The axe looks like a pickaxe and the torch beam is too wide, so I'll fix those two.
+
+- Ran: Redraw the axe and the flashlight
+- Browser: 3 steps (computer, navigate)
+
+**AI:** The symbols look right. Removing the temporary gallery, then adding tests.
+
+- Ran: Remove the gallery and list catalogue files and seed tests
+- Ran: Read the seed test helpers
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec23.json
+- Ran: Add seed tests for covers and run related backend tests
+- Ran: Find cover assertions in backend tests
+- Ran: Find product page tests
+- Ran: List product page tests
+- Ran: Read the product page test setup
+
+**AI:** Fixing the one failing search test, and checking that the product page passes the motif through.
+
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec24.json
+- Ran: Apply test fixes and rerun search and product tests
+
+**AI:** Backend passes. Now a frontend test for the cover.
+
+- Ran: Read test file conventions
+- Wrote: frontend\src\features\catalogue\cover.test.tsx
+- Ran: Run the cover and store tests, type-check, lint
+
+**AI:** Covers are done and tested. Moving on to the docs.
+
+- Ran: Find decision entries and the README try-it section
+- Ran: Read docs structure for database and tests
+- Ran: Read the games table and notes in database docs
+- Ran: Check how the browser journeys prepare data
+- Ran: Read the e2e service and sign-in journey
+- Ran: Read the main journey
+
+**AI:** Adding one browser journey: the demo button, plus arrow keys and Enter in search.
+
+- Ran: Add the demo and keyboard journey
+- Ran: Find the sign-in page route
+
+**AI:** Now the docs: new B entries, the README demo account, and the database notes.
+
+- Wrote: C:\Users\[user]\AppData\Local\Temp\claude\s\057232547913\scratchpad\spec25.json
+- Ran: Apply the docs edits
+- Ran: Find docs listing API routes or cover fields
+
+**AI:** Docs are updated. Running the full backend suite with coverage and the full frontend checks in parallel.
+
+- Ran: Run backend style check and full tests with coverage
+- Ran: Run frontend types, lint, coverage and build
+- Ran: Check which database the journeys use
+
+**AI:** Separate database, so the browser journeys can run alongside.
+
+- Ran: Run the browser journeys against a fresh local stack
+
+**AI:** The old sign-in journey now finds two buttons, "Sign in" and "Sign in as demo buyer". The test needs an exact name match; the page itself is fine.
+
+- Ran: Match the sign-in button exactly and rerun journeys
+
+**AI:** All 5 journeys pass. Updating the test docs while the backend suite finishes.
+
+- Ran: Update test counts and journeys in the test docs
+
+**AI:** While the backend runs, a look at the sign-in page and the keyboard highlight in the local app.
+
+- Browser: 4 steps (computer, find, navigate)
+- Browser: 2 steps (find, navigate)
+- Browser: 5 steps (computer)
+- Browser: 6 steps (computer)
+
+**AI:** The highlight moves with the arrows, and the small search covers show the wolf. Resetting the browser size.
+
+- Browser: 2 steps (computer, resize_window)
+
+**AI:** The backend suite with coverage is still running. I'll finish once it reports.
+
+- Ran: Read the backend test result
+
+**AI:** One test failed: `TypedTextsTest` runs the full seeder inside a transaction, and the demo buyer's checkout refuses to run there.
+
+- Ran: See how the failing test seeds
+
+**AI:** It only needs the store, not the demo buyer, so it should seed just the store seeders.
+
+- Ran: Seed only the store in the typed texts test and rerun it
+- Ran: Check the imports came out right
+
+**AI:** Fixed. Rerunning the whole backend suite for a clean count and coverage.
+
+- Ran: Run all backend tests with coverage and summarize
+
+**AI:** 421 backend tests pass, coverage still 99.9 %. Updating the count, then regenerating and scanning the chat log.
+
+- Ran: Update backend count, regenerate the chat log, scan for private data

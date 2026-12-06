@@ -163,7 +163,7 @@ class SearchTest extends CatalogueTestCase
             'title' => $title,
             'platform' => $platform,
             'region' => ['name' => $region, 'is_usable' => $usable],
-            'cover' => ['title' => $game, 'color' => '#112233', 'pattern' => 'dots'],
+            'cover' => ['title' => $game, 'color' => '#112233', 'pattern' => 'dots', 'motif' => null],
             'offer' => ['id' => $offer, 'seller' => $seller, 'price_cents' => $price, 'old_price_cents' => null],
         ];
     }

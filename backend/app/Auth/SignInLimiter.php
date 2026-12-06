@@ -36,6 +36,12 @@ class SignInLimiter
         $this->limiter->decrement($this->emailKey($email), self::HOUR);
     }
 
+    /** The demo button sends no password, so only the address is counted (decision 150). */
+    public function countDemoSignIn(Request $request): void
+    {
+        $this->count('sign-in-address:'.VisitorAddress::of($request), 20, self::MINUTE);
+    }
+
     public function countRegistration(Request $request): void
     {
         $this->count('register-address:'.VisitorAddress::of($request), 10, self::HOUR);

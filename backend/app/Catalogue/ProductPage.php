@@ -24,7 +24,7 @@ class ProductPage
                 'products.id', 'products.slug', 'products.title', 'products.game_id',
                 'games.type', 'games.title as game_title', 'games.description', 'games.developer', 'games.publisher',
                 'games.released_on', 'games.system_requirements', 'games.rating', 'games.rating_count',
-                'games.cover_color', 'games.cover_pattern', 'editions.name as edition',
+                'games.cover_color', 'games.cover_pattern', 'games.cover_motif', 'editions.name as edition',
                 'platforms.name as platform', 'platforms.slug as platform_slug', 'platforms.notice',
                 'regions.id as region_id', 'regions.name as region', 'regions.slug as region_slug',
             ])
@@ -48,7 +48,7 @@ class ProductPage
             'title' => $product->title,
             'type' => $product->type,
             'edition' => $product->edition,
-            'cover' => ['title' => $product->game_title, 'color' => $product->cover_color, 'pattern' => $product->cover_pattern],
+            'cover' => ['title' => $product->game_title, 'color' => $product->cover_color, 'pattern' => $product->cover_pattern, 'motif' => $product->cover_motif],
             'platform' => [
                 'name' => $product->platform,
                 'slug' => $product->platform_slug,

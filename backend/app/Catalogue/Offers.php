@@ -84,7 +84,7 @@ class Offers
             'title' => $row->title,
             'platform' => $row->platform,
             'region' => ['name' => $row->region, 'is_usable' => $row->is_usable],
-            'cover' => ['title' => $row->game_title, 'color' => $row->cover_color, 'pattern' => $row->cover_pattern],
+            'cover' => ['title' => $row->game_title, 'color' => $row->cover_color, 'pattern' => $row->cover_pattern, 'motif' => $row->cover_motif],
         ];
     }
 
@@ -106,7 +106,7 @@ class Offers
             ->select([
                 'offers.id', 'offers.product_id', 'offers.price_cents', 'offers.old_price_cents',
                 'products.slug', 'products.title', 'products.sold_count', 'products.game_id',
-                'games.title as game_title', 'games.cover_color', 'games.cover_pattern', 'games.type', 'games.released_on',
+                'games.title as game_title', 'games.cover_color', 'games.cover_pattern', 'games.cover_motif', 'games.type', 'games.released_on',
                 'platforms.name as platform', 'platforms.slug as platform_slug', 'regions.name as region', 'regions.slug as region_slug',
                 'sellers.name as seller', 'sellers.rating as seller_rating', 'sellers.review_count as seller_review_count',
                 'sellers.is_verified as seller_is_verified',

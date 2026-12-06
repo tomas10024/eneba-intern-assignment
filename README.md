@@ -7,7 +7,9 @@ Not affiliated with Eneba. No real payments. The plan is in [PLAN.md](PLAN.md), 
 
 **https://eneba-intern-assignment-seven.vercel.app**
 
-1. Search for a game, even with a typo ("eldn ring"), or browse the store.
+**Demo account:** on the sign-in page press **Sign in as demo buyer**, or type `demo@example.com` and `ameba-demo-2026`. It already has one finished order with a revealed key. Everyone shares it, so an open checkout of yours can be replaced by another reviewer's. To be sure, create your own account.
+
+1. Search for a game, even with a typo ("eldn ring"), or browse the store. Down, Up and Enter work in the suggestions.
 2. Open a product, press **Buy now**, then **Proceed to checkout**.
 3. Create an account with any made-up email. No email is ever sent.
 4. On the simulated payment page press **Pay**. No card is asked for and no money moves. The other buttons show what can go wrong: a declined card, a webhook that comes late or twice. If the checkout also offers **Card, Stripe test mode** and you pick it, you pay on Stripe's page with the test card `4242 4242 4242 4242`, any future date and any 3 digits. No money moves there either.

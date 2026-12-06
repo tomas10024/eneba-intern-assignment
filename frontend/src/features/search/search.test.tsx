@@ -40,18 +40,18 @@ beforeEach(() => {
   })
 })
 
-const box = () => screen.getByRole('searchbox', { name: 'Search' })
+const box = () => screen.getByRole('combobox', { name: 'Search' })
 
 test('typing shows text suggestions, products with prices and "Show all"', async () => {
   openPage('/store')
   await userEvent.type(box(), 'elden')
 
   const panel = await screen.findByRole('region', { name: 'Search suggestions' })
-  const texts = await within(panel).findByRole('list', { name: 'Suggested searches' })
-  expect(within(texts).getByRole('link', { name: 'Elden Ring' })).toHaveAttribute('href', '/store?q=Elden+Ring')
-  expect(within(panel).getByRole('link', { name: /Elden Ring XBOX LIVE Key GLOBAL/ })).toHaveAttribute('href', '/products/elden-ring-xbox')
+  const texts = await within(panel).findByRole('group', { name: 'Suggested searches' })
+  expect(within(texts).getByRole('option', { name: 'Elden Ring' })).toHaveAttribute('href', '/store?q=Elden+Ring')
+  expect(within(panel).getByRole('option', { name: /Elden Ring XBOX LIVE Key GLOBAL/ })).toHaveAttribute('href', '/products/elden-ring-xbox')
   expect(within(panel).getByText('€24.28')).toBeInTheDocument()
-  expect(within(panel).getByRole('link', { name: 'Show all 9 results' })).toHaveAttribute('href', '/store?q=elden')
+  expect(within(panel).getByRole('option', { name: 'Show all 9 results' })).toHaveAttribute('href', '/store?q=elden')
 
   // One request after typing stopped, not one per letter.
   expect(server.calls.filter((call) => call.path.startsWith('/search'))).toHaveLength(1)
@@ -104,16 +104,72 @@ test('a suggestion link opens its page and closes the suggestions', async () => 
   const { router } = openPage('/store')
   await userEvent.type(box(), 'elden')
 
-  await userEvent.click(await screen.findByRole('link', { name: /Elden Ring XBOX LIVE Key GLOBAL/ }))
+  await userEvent.click(await screen.findByRole('option', { name: /Elden Ring XBOX LIVE Key GLOBAL/ }))
   await waitFor(() => expect(router.state.location.pathname).toBe('/products/elden-ring-xbox'))
   expect(screen.queryByRole('region', { name: 'Search suggestions' })).not.toBeInTheDocument()
   expect(box()).toHaveValue('')
 })
 
+const highlighted = () => {
+  const id = box().getAttribute('aria-activedescendant')
+  return id ? document.getElementById(id) : null
+}
+
+test('Down and Up move a highlight while the cursor stays in the box, Enter opens it', async () => {
+  server.answers['GET /products/elden-ring-steam'] = () => problem(404, { message: 'This was not found.' })
+  server.answers['GET /products/elden-ring-steam/offers'] = () => problem(404, { message: 'This was not found.' })
+  const { router } = openPage('/store')
+  await userEvent.type(box(), 'elden')
+  await screen.findByRole('option', { name: 'Show all 9 results' })
+
+  await userEvent.keyboard('{ArrowDown}')
+  expect(highlighted()).toHaveAccessibleName('Elden Ring')
+  expect(screen.getByRole('option', { name: 'Elden Ring' })).toHaveAttribute('aria-selected', 'true')
+  expect(box()).toHaveFocus()
+
+  // Past the two text suggestions to the first product, and one back.
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowUp}')
+  expect(highlighted()).toHaveAccessibleName(/Elden Ring \(PC\) Steam Key GLOBAL/)
+
+  await userEvent.keyboard('{Enter}')
+  await waitFor(() => expect(router.state.location.pathname).toBe('/products/elden-ring-steam'))
+  expect(screen.queryByRole('region', { name: 'Search suggestions' })).not.toBeInTheDocument()
+})
+
+test('Up from the box goes to "Show all", past the end the highlight leaves, and typing clears it', async () => {
+  const { router } = openPage('/store')
+  await userEvent.type(box(), 'elden')
+  await screen.findByRole('option', { name: 'Show all 9 results' })
+
+  await userEvent.keyboard('{ArrowUp}')
+  expect(highlighted()).toHaveAccessibleName('Show all 9 results')
+  await userEvent.keyboard('{ArrowDown}')
+  expect(highlighted()).toBeNull()
+
+  await userEvent.keyboard('{ArrowDown}')
+  await userEvent.type(box(), ' ')
+  expect(highlighted()).toBeNull()
+
+  // Nothing highlighted: Enter searches the typed text.
+  await userEvent.keyboard('{Backspace}{Enter}')
+  await waitFor(() => expect(router.state.location.search).toBe('?q=elden'))
+})
+
+test('Down opens closed suggestions again', async () => {
+  openPage('/store')
+  await userEvent.type(box(), 'elden')
+  await screen.findByRole('option', { name: 'Show all 9 results' })
+  await userEvent.keyboard('{Escape}')
+
+  await userEvent.keyboard('{ArrowDown}')
+  expect(await screen.findByRole('listbox', { name: 'Suggestions' })).toBeInTheDocument()
+  expect(box()).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('Escape closes the suggestions and keeps the text', async () => {
   openPage('/store')
   await userEvent.type(box(), 'elden')
-  await screen.findByRole('link', { name: 'Show all 9 results' })
+  await screen.findByRole('option', { name: 'Show all 9 results' })
 
   await userEvent.keyboard('{Escape}')
   expect(screen.queryByRole('region', { name: 'Search suggestions' })).not.toBeInTheDocument()
@@ -135,7 +191,7 @@ test('a text asked for again within 5 minutes comes from the browser', async () 
   server.answers['GET /search/suggestions?q=elden+ring'] = () => suggestions()
   openPage('/store')
   await userEvent.type(box(), 'elden')
-  await screen.findByRole('link', { name: 'Show all 9 results' })
+  await screen.findByRole('option', { name: 'Show all 9 results' })
 
   await userEvent.type(box(), ' ring')
   await waitFor(() => expect(server.calls.filter((call) => call.path === '/search/suggestions?q=elden+ring')).toHaveLength(1))
@@ -183,7 +239,7 @@ test('while the answer is on its way the box says it is searching', async () => 
   expect(await screen.findByText('Searching…')).toBeInTheDocument()
   await waitFor(() => expect(server.to('GET', '/search/suggestions?q=elden')).toHaveLength(1))
   await act(async () => answer(suggestions()))
-  expect(await screen.findByRole('link', { name: 'Show all 9 results' })).toBeInTheDocument()
+  expect(await screen.findByRole('option', { name: 'Show all 9 results' })).toBeInTheDocument()
 })
 
 test('failed popular products can be tried again', async () => {

@@ -5,6 +5,9 @@ return [
     // Decision 48: every buyer is in Lithuania. A region is usable when it contains this country.
     'buyer_country' => 'LT',
 
+    // Decision 150: the shared demo buyer. The password is public on purpose: the account holds only fake keys.
+    'demo' => ['email' => 'demo@example.com', 'password' => 'ameba-demo-2026'],
+
     'reservation_minutes' => 10,
 
     // The provider ends the payment by itself after this time, as a backup.
